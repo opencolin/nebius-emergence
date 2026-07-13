@@ -1,7 +1,10 @@
-# tokenfactory-skill
+# nebius-emergence
 
 Everything an agent (or a hacker) needs to use **Nebius Token Factory** for LLM inference in the
 **Emergence × Nebius Enterprise Agent Hackathon**.
+
+> This is the Emergence/CRAFT edition of the skill, preserved for that event. For the
+> event-agnostic version, see [tokenfactory-skill](https://github.com/opencolin/tokenfactory-skill).
 
 Token Factory serves open models behind an **OpenAI-compatible API**. Point your agent at it by
 setting a **base URL**, an **API key**, and a **model name** — then let your model reason and
