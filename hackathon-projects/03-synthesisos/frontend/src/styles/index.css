@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    letter-spacing: -0.01em;
+    margin: 0;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background: #ff3d00;
+    color: #0a0a0a;
+  }
+
+  /* Sharp scrollbar that matches the editorial dark theme. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0a0a0a;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #262626;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #404040;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #ff3d00;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Pointer-reactive aurora gradient behind every page. --posX/--posY are set
+     on <body> from the pointer position and inherited here. A dark scrim keeps
+     the editorial contrast + text readability of the Bold Typography theme. */
+  .aurora {
+    position: fixed;
+    inset: 0;
+    z-index: -20;
+    pointer-events: none;
+    --x: calc(var(--posX, 0) * 1px);
+    --y: calc(var(--posY, 0) * 1px);
+    background-image:
+      linear-gradient(115deg, rgb(211 255 215), rgb(0 0 0)),
+      radial-gradient(90% 100% at calc(50% + var(--x)) calc(0% + var(--y)), rgb(255 77 0), rgb(22 0 45)),
+      radial-gradient(100% 100% at calc(80% - var(--x)) calc(0% - var(--y)), rgb(255 0 0), rgb(36 0 0)),
+      radial-gradient(150% 210% at calc(100% + var(--x)) calc(0% + var(--y)), rgb(20 175 125), rgb(0 10 255)),
+      radial-gradient(100% 100% at calc(100% - var(--x)) calc(30% - var(--y)), rgb(255 77 0), rgb(0 200 255)),
+      linear-gradient(60deg, rgb(255 85 0), rgb(120 86 255));
+    background-blend-mode: overlay, overlay, difference, difference, difference, normal;
+    transition: background-position 0.2s ease-out;
+  }
+  /* Darkening scrim so dense UI stays legible; lower opacity = more color. */
+  .aurora-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: -10;
+    pointer-events: none;
+    background: radial-gradient(120% 120% at 50% 0%, rgba(10, 10, 10, 0.62), rgba(10, 10, 10, 0.86));
+  }
+
+  /* Subtle fractal-noise grain overlay across the entire page (1.5% opacity). */
+  .grain::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    opacity: 0.015;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Mono label used throughout for technical/section markers. */
+  .label-mono {
+    @apply font-mono text-xs uppercase tracking-widest text-muted-foreground;
+  }
+
+  .hairline {
+    @apply border-border;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  /* Layered depth text shadow used behind large headings. */
+  .layer-shadow {
+    text-shadow: 2px 2px 0 #262626;
+  }
+}

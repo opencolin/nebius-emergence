@@ -1,0 +1,376 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   INDUSTRY — the light "blueprint" design direction (imported from the ClearPath
+   Direction.dc.html design doc). Light technical ground, steel-blue as the single
+   accent, Barlow Condensed over Barlow, every card a squared hairline plate, and
+   verdicts rendered as muted OKLCH instrument markings that each carry a mark
+   (✓ △ ✕) so no ruling depends on colour alone.
+   The legacy token NAMES are kept and remapped to Industry VALUES, so the whole
+   product inherits the new look from this one place.
+   ============================================================================ */
+:root {
+  color-scheme: light;
+
+  --bg: #e7e7e9;          /* page ground — a touch darker than the plates, for depth */
+  --bg-2: #eeeef0;        /* header / sidebar surfaces */
+  --panel: #f4f4f5;       /* card ground — lightest */
+  --panel-2: #eaeaec;     /* nested panel / input ground */
+  --line:   color-mix(in srgb, #1d1f20 13%, transparent);  /* hairline rule */
+  --line-2: color-mix(in srgb, #1d1f20 22%, transparent);  /* stronger rule / border */
+  --text:  #1d1f20;       /* ink */
+  --muted: #6f7175;       /* neutral-600 — secondary text */
+  --mono:  #4e5052;       /* neutral-700 — technical / tabular text */
+  --accent: #5980a6;      /* steel-blue — the single brand accent */
+  --accent-700: #416180;  /* darker steel — links, kickers */
+  --accent-900: #1d2d3d;  /* deepest steel — inverted panels */
+  --on-accent: #f4f6f8;   /* ink on the accent */
+
+  /* Verdict language — muted OKLCH markings on one shared lightness scale. */
+  --ok:        oklch(0.44 0.08 155);   /* APPROVED / ship (green) */
+  --ok-bg:     oklch(0.95 0.03 155);
+  --ok-line:   oklch(0.74 0.06 155);
+  --warn:      oklch(0.52 0.09 80);    /* ESCALATE / conditional (amber) */
+  --warn-bg:   oklch(0.955 0.04 85);
+  --warn-line: oklch(0.80 0.07 82);
+  --danger:      oklch(0.50 0.13 27);  /* BLOCKED / closed (red) */
+  --danger-bg:   oklch(0.95 0.02 25);
+  --danger-line: oklch(0.75 0.09 27);
+
+  /* Audit-feed stage hues, retuned into the steel family for the light ground. */
+  --cyan:   #3f7396;
+  --violet: #6a5a9b;
+  --blue:   #416180;
+
+  --font-heading: var(--font-barlow-condensed), "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-body:    var(--font-barlow), "Barlow", ui-sans-serif, system-ui, sans-serif;
+  /* The two "voices": the record/law (serif) and the machine/audit (mono). */
+  --font-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-mono-face: var(--font-plex-mono), ui-monospace, "SF Mono", "Menlo", monospace;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --font-mono: var(--font-mono-face);
+  --font-sans: var(--font-body);
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  background:
+    /* faint blueprint grid on the page ground */
+    linear-gradient(color-mix(in srgb, #1d1f20 3.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, #1d1f20 3.5%, transparent) 1px, transparent 1px),
+    var(--bg);
+  background-size: 44px 44px, 44px 44px;
+  color: var(--text);
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 22%, transparent); border-radius: 1px; }
+*::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--text) 34%, transparent); }
+*::-webkit-scrollbar-track { background: transparent; }
+
+@keyframes fadeInLine {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.line-in { animation: fadeInLine 0.32s ease both; }
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.blink { animation: blink 1.1s steps(2, start) infinite; }
+
+@keyframes blockShake {
+  0% { transform: translateX(0); }
+  15% { transform: translateX(-7px); }
+  30% { transform: translateX(6px); }
+  45% { transform: translateX(-5px); }
+  60% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+  100% { transform: translateX(0); }
+}
+@keyframes blockFlash {
+  0% { box-shadow: inset 0 0 0 0 rgba(255, 77, 77, 0); background: transparent; }
+  20% { box-shadow: inset 0 0 80px 0 rgba(255, 77, 77, 0.35); background: rgba(255, 77, 77, 0.06); }
+  100% { box-shadow: inset 0 0 0 0 rgba(255, 77, 77, 0); background: transparent; }
+}
+.block-stop { animation: blockShake 0.55s ease-in-out 1, blockFlash 0.9s ease-out 1; }
+
+@keyframes bannerDrop {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.banner-drop { animation: bannerDrop 0.4s ease both; }
+
+@keyframes sweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(220%); }
+}
+.scanning { position: relative; overflow: hidden; }
+.scanning::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 16%, transparent), transparent);
+  animation: sweep 1.6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes countPop {
+  from { transform: scale(1.18); }
+  to   { transform: scale(1); }
+}
+.count-pop { animation: countPop 0.25s ease; }
+
+/* ---- feasibility matrix cells ---- */
+.mcell {
+  transition: background-color 0.28s ease, border-color 0.28s ease, box-shadow 0.2s ease;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+}
+.mcell-pending {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--muted);
+  animation: cellPulse 1s ease-in-out infinite;
+}
+@keyframes cellPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+.mcell-pop { animation: cellPop 0.3s ease; }
+@keyframes cellPop {
+  from { transform: scale(0.82); opacity: 0.15; }
+  to   { transform: scale(1); opacity: 1; }
+}
+.mcell-ship   { background: var(--ok-bg);     border-color: var(--ok-line);     color: var(--ok); }
+.mcell-cond   { background: var(--warn-bg);   border-color: var(--warn-line);   color: var(--warn); }
+.mcell-closed { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger); }
+.mcell-live:hover { box-shadow: 0 0 0 1px var(--line-2), 0 3px 12px color-mix(in srgb, #2b2b2d 18%, transparent); cursor: pointer; filter: brightness(0.985); }
+
+/* ============================================================
+   LANDING PAGE — the marketing route escapes the app's fixed,
+   overflow-hidden mission-control frame and scrolls on its own.
+   ============================================================ */
+.landing {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+/* Animated star/grid backdrop that slowly pans. */
+@keyframes gridPan {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 80px 80px, 80px 80px; }
+}
+.grid-bg {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px;
+  animation: gridPan 24s linear infinite;
+}
+
+/* Aurora blobs that drift behind the hero. */
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(6%, -4%) scale(1.12); }
+  66%      { transform: translate(-5%, 5%) scale(0.94); }
+}
+.aurora { animation: drift 18s ease-in-out infinite; will-change: transform; }
+
+/* Slow conic sweep behind the gate emblem. */
+@keyframes spinSlow { to { transform: rotate(360deg); } }
+.spin-slow { animation: spinSlow 14s linear infinite; }
+
+/* Gradient text that shifts hue position. */
+@keyframes hueSlide { to { background-position: 200% center; } }
+.hue-text {
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hueSlide 6s linear infinite;
+}
+
+/* Infinite logo/marquee scroller. */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-track { animation: marquee 26s linear infinite; }
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+/* Reveal-on-scroll — toggled by IntersectionObserver adding .in. */
+.reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.7s cubic-bezier(.2,.7,.2,1), transform 0.7s cubic-bezier(.2,.7,.2,1); }
+.reveal.in { opacity: 1; transform: translateY(0); }
+
+/* Soft float for the hero terminal card. */
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.floaty { animation: floaty 7s ease-in-out infinite; }
+
+/* Pulsing glow ring for CTAs / live dots. */
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  50%      { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+.pulse-glow { animation: pulseGlow 2.2s ease-out infinite; }
+
+/* Data flowing along the pipeline connectors. */
+@keyframes flowDash { to { stroke-dashoffset: -32; } }
+.flow-dash { stroke-dasharray: 4 6; animation: flowDash 1s linear infinite; }
+
+/* Caret for the typed audit feed. */
+@keyframes caret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.caret { animation: caret 1s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora, .spin-slow, .hue-text, .marquee-track, .floaty, .pulse-glow, .flow-dash, .grid-bg, .caret {
+    animation: none !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+}
+
+/* ============================================================================
+   INDUSTRY component language — applied on top of the existing markup. These
+   rules are UNLAYERED, so they win over Tailwind's layered utilities without
+   !important. The look: squared hairline plates, Barlow Condensed headings,
+   tabular figures, and the blueprint corner frame.
+   ============================================================================ */
+
+/* Barlow Condensed for any heading that isn't already inline-styled. */
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
+
+/* Framed objects are square blueprint plates — flatten rounded utilities to a
+   crisp 2px (dots, avatars and pills keep .rounded-full, which is not listed). */
+.rounded-sm, .rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl,
+.rounded-t-lg, .rounded-t-xl, .rounded-b-lg, .rounded-b-xl { border-radius: 2px; }
+
+/* Tabular, technical figures wherever the app asked for a "mono" face — Industry
+   uses Barlow with tabular numerals rather than a terminal monospace. */
+.font-mono { font-feature-settings: "tnum" 1, "cv08" 1; letter-spacing: 0.01em; }
+
+/* The signature blueprint frame: a hairline plate with registration ticks at all
+   four corners, drawn on ::before/::after so an inline `background:` on the host
+   element can't wipe them. Add `blueprint` to any card to frame it. */
+.blueprint { position: relative; }
+.blueprint::before, .blueprint::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  --bpc: color-mix(in srgb, var(--text) 42%, transparent);
+  background-repeat: no-repeat;
+}
+.blueprint::before {
+  /* top-left + bottom-right corner ticks (each an L of one h + one v hairline) */
+  background-image:
+    linear-gradient(var(--bpc), var(--bpc)), linear-gradient(var(--bpc), var(--bpc)),
+    linear-gradient(var(--bpc), var(--bpc)), linear-gradient(var(--bpc), var(--bpc));
+  background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px;
+  background-position:
+    3px 3px, 3px 3px,
+    calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) calc(100% - 3px);
+}
+.blueprint::after {
+  /* top-right + bottom-left corner ticks */
+  background-image:
+    linear-gradient(var(--bpc), var(--bpc)), linear-gradient(var(--bpc), var(--bpc)),
+    linear-gradient(var(--bpc), var(--bpc)), linear-gradient(var(--bpc), var(--bpc));
+  background-size: 8px 1px, 1px 8px, 8px 1px, 1px 8px;
+  background-position:
+    calc(100% - 3px) 3px, calc(100% - 3px) 3px,
+    3px calc(100% - 3px), 3px calc(100% - 3px);
+}
+
+/* Verdict chip — one class, three states, each carrying a mark so a ruling never
+   depends on colour alone. */
+.verdict-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 11px; font-family: var(--font-body); font-weight: 600;
+  font-size: 11px; letter-spacing: 0.07em; border: 1px solid;
+}
+.verdict-ok     { color: var(--ok);     border-color: var(--ok-line);     background: var(--ok-bg); }
+.verdict-warn   { color: var(--warn);   border-color: var(--warn-line);   background: var(--warn-bg); }
+.verdict-danger { color: var(--danger); border-color: var(--danger-line); background: var(--danger-bg); }
+
+/* ============================================================================
+   LANDING — "THE INSTRUMENT". A drafting-table apparatus that renders a live
+   compliance reading. Distinctive type (Instrument Serif × IBM Plex Mono), a
+   layered blueprint atmosphere, and ONE orchestrated page-load: the masthead
+   rule draws across, the serif headline rises line-by-line, and the instrument
+   panel draws its frame then streams its rows — like the real audit feed.
+   Elements opt in with the .inst-* classes and stagger via inline
+   animation-delay.
+   ============================================================================ */
+
+/* Layered drafting-table ground: fine grid + coarse grid + a top "drafting lamp"
+   glow + registration cross field. Sits behind the whole page. */
+.instrument-ground {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 520px at 50% -8%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    radial-gradient(900px 900px at 92% 8%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%),
+    linear-gradient(color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text) 3%, transparent) 1px, transparent 1px),
+    linear-gradient(color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px);
+  background-size:
+    100% 100%, 100% 100%,
+    32px 32px, 32px 32px,   /* fine grid */
+    160px 160px, 160px 160px; /* coarse grid */
+}
+
+/* One-shot entrance primitives — fire on mount via animation, orchestrated by
+   inline animation-delay on each element. */
+@keyframes inst-rise    { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes inst-rise-sm { from { opacity: 0; transform: translateY(9px); }  to { opacity: 1; transform: none; } }
+@keyframes inst-fade    { from { opacity: 0; } to { opacity: 1; } }
+@keyframes inst-draw-x  { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes inst-stamp {
+  0%   { opacity: 0; transform: scale(1.35) rotate(-7deg); }
+  55%  { opacity: 1; transform: scale(0.93) rotate(-7deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-7deg); }
+}
+.inst-rise    { opacity: 0; animation: inst-rise 0.72s cubic-bezier(.2,.7,.2,1) both; }
+.inst-rise-sm { opacity: 0; animation: inst-rise-sm 0.5s cubic-bezier(.2,.7,.2,1) both; }
+.inst-fade    { opacity: 0; animation: inst-fade 0.9s ease both; }
+.inst-rule    { transform-origin: left center; animation: inst-draw-x 0.9s cubic-bezier(.6,0,.2,1) both; }
+.inst-stamp   { opacity: 0; animation: inst-stamp 0.5s cubic-bezier(.2,.9,.3,1) both; }
+
+/* Continuous: a slow survey scan crossing the instrument, a status LED, a caret. */
+@keyframes inst-scan {
+  0%   { transform: translateY(-8%); opacity: 0; }
+  10%  { opacity: 0.85; }
+  90%  { opacity: 0.85; }
+  100% { transform: translateY(108%); opacity: 0; }
+}
+@keyframes inst-led   { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes inst-caret { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.inst-scan  { animation: inst-scan 7.5s cubic-bezier(.5,0,.5,1) infinite; }
+.inst-led   { animation: inst-led 1.5s steps(2, start) infinite; }
+.inst-caret { animation: inst-caret 1.05s steps(1) infinite; }
+
+/* A hovering plate lifts slightly and deepens its shadow. */
+.inst-lift { transition: transform 0.35s cubic-bezier(.2,.7,.2,1), box-shadow 0.35s ease; }
+.inst-lift:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg, 0 12px 32px color-mix(in srgb, #2b2b2d 22%, transparent)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .inst-rise, .inst-rise-sm, .inst-fade, .inst-rule, .inst-stamp,
+  .inst-scan, .inst-led, .inst-caret {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

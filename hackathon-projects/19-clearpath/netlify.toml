@@ -1,0 +1,25 @@
+# Netlify — the ClearPath Next.js frontend.
+#
+# Deploy: Netlify → Add new site → Import from GitHub → affan880/trade-compliance.
+# Netlify detects Next.js + pnpm automatically; this file pins the build.
+#
+# Set these environment variables in the Netlify site settings (Site → Environment):
+#   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY   Clerk publishable key
+#   CLERK_SECRET_KEY                    Clerk secret key
+#   NEXT_PUBLIC_API_BASE               https://<your-render-backend>.onrender.com   (browser → backend)
+#   BACKEND_ORIGIN                     https://<your-render-backend>.onrender.com   (Netlify SSR → backend)
+#
+# Pointing NEXT_PUBLIC_API_BASE straight at Render means the SSE audit stream goes
+# browser → Render directly, bypassing any Netlify proxy buffering. The backend's
+# CORS is open, so cross-origin works out of the box (tighten it to this origin later).
+
+[build]
+  command = "pnpm build"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Netlify's Next.js runtime (App Router, middleware, SSR). Auto-installed when Next
+# is detected; pinned here so builds are reproducible.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

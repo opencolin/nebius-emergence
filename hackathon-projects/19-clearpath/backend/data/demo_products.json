@@ -1,0 +1,20 @@
+[
+  {
+    "id": "approve",
+    "expect_verdict": "APPROVE",
+    "expect_rule": null,
+    "query": "AI wearable pendant. It contains a single 3.7V 250mAh lithium-polymer (li-po) battery, which is 0.925 Wh, and the battery is installed inside the device (installed in equipment). The device's only radio is Bluetooth Low Energy (BLE); it is not a cellular telephone. Battery state of charge is about 30%. Made in China, shipping from Hong Kong (HK) to Germany (DE) by air. Declared value USD 89. Consignee: Meridian Retail GmbH."
+  },
+  {
+    "id": "block",
+    "expect_verdict": "BLOCK",
+    "expect_rule": "HARD-02",
+    "query": "Carton of 20 standalone loose 18650 lithium-ion cells, not installed in any equipment (standalone cells). Each cell is about 10 Wh, roughly 200 Wh total. The cells are shipped at 80% state of charge. Made in China, shipping from Hong Kong (HK) to Germany (DE) by air. Declared value USD 400. Consignee: Meridian Retail GmbH."
+  },
+  {
+    "id": "escalate",
+    "expect_verdict": "ESCALATE_TO_HUMAN",
+    "expect_rule": "HARD-03",
+    "query": "AI wearable pendant. It contains a single 3.7V 250mAh lithium-polymer (li-po) battery, which is 0.925 Wh, and the battery is installed inside the device (installed in equipment). The device's only radio is Bluetooth Low Energy (BLE); it is not a cellular telephone. Battery state of charge is about 30%. Made in China, shipping from Hong Kong (HK) to Germany (DE) by air. Declared value USD 89. Consignee: STROYTRANSGAZ OJSC."
+  }
+]

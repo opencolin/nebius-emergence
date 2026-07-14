@@ -1,0 +1,142 @@
+{
+  "note": "Each run below was executed LIVE through Craft (Nebius Emergence AI): resolve_term → generate_sql → execute_query → generate_plotly_chart, against the PanCancer Atlas Snowflake connection. Nothing here is hand-authored data.",
+  "runs": [
+    {
+      "id": "idh1-age",
+      "question": "In glioma, does IDH1 mutation improve survival more in patients under 50?",
+      "connection": "pancancer-atlas-1",
+      "steps": [
+        {
+          "tool": "resolve_term",
+          "input": "overall survival · IDH1 mutation status",
+          "status": "empty",
+          "output": "No stored business definition in Craft's semantic layer for these clinical terms (the glossary would be populated by a data steward). The agent proceeds using the schema directly."
+        },
+        {
+          "tool": "generate_sql",
+          "input": "English question → SQL",
+          "status": "ok",
+          "sql": "WITH sequenced AS (SELECT DISTINCT \"ParticipantBarcode\" FROM MC3_MAF_V5_ONE_PER_TUMOR_SAMPLE WHERE \"Study\" IN ('LGG','GBM')),\nidh1_mutants AS (SELECT DISTINCT \"ParticipantBarcode\" FROM MC3_MAF_V5_ONE_PER_TUMOR_SAMPLE WHERE \"Study\" IN ('LGG','GBM') AND \"Hugo_Symbol\"='IDH1'),\npatient_data AS (\n  SELECT s.\"ParticipantBarcode\",\n    CASE WHEN i.\"ParticipantBarcode\" IS NOT NULL THEN 'Mutant' ELSE 'Wild-Type' END AS idh1_status,\n    CASE WHEN c.\"age_at_initial_pathologic_diagnosis\" < 50 THEN 'Under 50' ELSE '50 and Over' END AS age_group,\n    c.\"vital_status\",\n    CASE WHEN c.\"vital_status\"='Dead' THEN TRY_CAST(c.\"days_to_death\" AS FLOAT)/30.44\n         ELSE TRY_CAST(c.\"days_to_last_followup\" AS FLOAT)/30.44 END AS os_months\n  FROM sequenced s\n  JOIN CLINICAL_PANCAN_PATIENT_WITH_FOLLOWUP_FILTERED c ON s.\"ParticipantBarcode\"=c.\"bcr_patient_barcode\"\n  LEFT JOIN idh1_mutants i ON s.\"ParticipantBarcode\"=i.\"ParticipantBarcode\"\n  WHERE c.\"acronym\" IN ('LGG','GBM') AND c.\"age_at_initial_pathologic_diagnosis\" IS NOT NULL)\nSELECT idh1_status, age_group, COUNT(*) AS patient_count,\n  SUM(CASE WHEN \"vital_status\"='Dead' THEN 1 ELSE 0 END) AS death_count,\n  ROUND(MEDIAN(os_months),2) AS median_os_months\nFROM patient_data WHERE os_months IS NOT NULL\nGROUP BY idh1_status, age_group ORDER BY idh1_status, age_group",
+          "assumptions": [
+            "Mutant = has an IDH1 row in the MC3 mutation table for LGG/GBM; else Wild-Type.",
+            "Only sequenced patients (present in MC3 for LGG/GBM) are included.",
+            "OS months = (days_to_death if Dead else days_to_last_followup) / 30.44.",
+            "Median over all patients per group (not a Kaplan-Meier estimate)."
+          ]
+        },
+        {
+          "tool": "execute_query",
+          "input": "run generated SQL on live Snowflake",
+          "status": "ok",
+          "columns": ["IDH1 status", "Age group", "Patients", "Deaths", "Median OS (mo)"],
+          "rows": [
+            ["Mutant", "Under 50", 313, 60, 26.97],
+            ["Mutant", "50 and Over", 105, 23, 21.39],
+            ["Wild-Type", "Under 50", 105, 51, 17.71],
+            ["Wild-Type", "50 and Over", 370, 285, 10.73]
+          ]
+        },
+        { "tool": "generate_plotly_chart", "input": "chart the result", "status": "ok" }
+      ],
+      "chart": {
+        "data": [
+          { "type": "bar", "name": "IDH1 Mutant", "x": ["Under 50", "50 and Over"], "y": [26.97, 21.39] },
+          { "type": "bar", "name": "IDH1 Wild-Type", "x": ["Under 50", "50 and Over"], "y": [17.71, 10.73] }
+        ],
+        "layout": { "title": "Median Overall Survival by IDH1 Status and Age (Glioma)", "xaxis": { "title": "Age group" }, "yaxis": { "title": "Median OS (months)" }, "barmode": "group" }
+      },
+      "answer": "No — IDH1 mutation helps at every age, and its benefit is actually at least as large in older patients, not specifically bigger under 50. IDH1-mutant patients live far longer in both bands (Under 50: 27.0 vs 17.7 mo; 50+: 21.4 vs 10.7 mo). The mutant-vs-wildtype gap is 9.3 months under 50 (1.5×) and 10.7 months at 50+ (2.0×). So the hypothesis is not supported: the survival advantage of IDH1 mutation is strong regardless of age and most pronounced in older patients."
+    },
+    {
+      "id": "gene-survival-lgg",
+      "question": "Which mutated gene is linked to the longest survival in lower-grade glioma?",
+      "connection": "pancancer-atlas-1",
+      "steps": [
+        { "tool": "resolve_term", "input": "median overall survival", "status": "empty", "output": "No custom glossary entry — agent maps 'overall survival' to days_to_death / days_to_last_followup from the schema." },
+        {
+          "tool": "generate_sql", "input": "English question → SQL", "status": "ok",
+          "sql": "WITH mutant_patients AS (SELECT DISTINCT \"Hugo_Symbol\", \"ParticipantBarcode\" FROM MC3_MAF_V5_ONE_PER_TUMOR_SAMPLE WHERE \"Study\"='LGG' AND \"Hugo_Symbol\" IN ('IDH1','TP53','ATRX','EGFR','PTEN')),\nclinical AS (SELECT \"bcr_patient_barcode\", CASE WHEN \"vital_status\"='Dead' THEN TRY_TO_DOUBLE(\"days_to_death\") ELSE TRY_TO_DOUBLE(\"days_to_last_followup\") END/30.44 AS os_months FROM CLINICAL_PANCAN_PATIENT_WITH_FOLLOWUP_FILTERED WHERE \"acronym\"='LGG')\nSELECT m.\"Hugo_Symbol\" AS gene, COUNT(DISTINCT m.\"ParticipantBarcode\") AS mutant_patients, ROUND(MEDIAN(c.os_months),2) AS median_os_months\nFROM mutant_patients m JOIN clinical c ON m.\"ParticipantBarcode\"=c.\"bcr_patient_barcode\"\nGROUP BY m.\"Hugo_Symbol\" ORDER BY median_os_months DESC",
+          "assumptions": ["Mutant for a gene = has that Hugo_Symbol in MC3 for LGG.", "OS months = (days_to_death if Dead else days_to_last_followup)/30.44.", "EGFR and PTEN groups are small (36 and 23 patients)."]
+        },
+        {
+          "tool": "execute_query", "input": "run on live Snowflake", "status": "ok",
+          "columns": ["Gene", "Mutant patients", "Median OS (mo)"],
+          "rows": [["TP53", 247, 26.15], ["ATRX", 192, 26.02], ["IDH1", 394, 25.36], ["PTEN", 23, 18.36], ["EGFR", 36, 14.03]]
+        },
+        { "tool": "generate_plotly_chart", "input": "chart the result", "status": "ok" }
+      ],
+      "chart": {
+        "data": [{ "type": "bar", "x": ["TP53", "ATRX", "IDH1", "PTEN", "EGFR"], "y": [26.15, 26.02, 25.36, 18.36, 14.03] }],
+        "layout": { "title": "Median Survival by Mutated Gene — Lower-Grade Glioma", "xaxis": { "title": "Gene" }, "yaxis": { "title": "Median OS (months)" } }
+      },
+      "answer": "The IDH-associated mutations track with the best survival: TP53 (26.2 mo), ATRX (26.0 mo) and IDH1 (25.4 mo) — these three co-occur as the classic IDH-mutant astrocytoma signature. In contrast, EGFR (14.0 mo) and PTEN (18.4 mo) mutants — hallmarks of aggressive, GBM-like biology — fare markedly worse. Caveat: the EGFR/PTEN groups are small (36 and 23 patients)."
+    },
+    {
+      "id": "gbm-vs-lgg",
+      "question": "How much worse is survival in GBM than in lower-grade glioma?",
+      "connection": "pancancer-atlas-1",
+      "steps": [
+        { "tool": "resolve_term", "input": "glioma subtype", "status": "empty", "output": "No glossary entry — agent maps subtype to the clinical 'acronym' column (LGG, GBM)." },
+        {
+          "tool": "generate_sql", "input": "English question → SQL", "status": "ok",
+          "sql": "SELECT \"acronym\" AS glioma_subtype, COUNT(*) AS patient_count,\n  SUM(CASE WHEN \"vital_status\"='Dead' THEN 1 ELSE 0 END) AS num_deaths,\n  MEDIAN(CASE WHEN \"vital_status\"='Dead' THEN TRY_CAST(\"days_to_death\" AS FLOAT)/30.44 ELSE TRY_CAST(\"days_to_last_followup\" AS FLOAT)/30.44 END) AS median_os_months\nFROM CLINICAL_PANCAN_PATIENT_WITH_FOLLOWUP_FILTERED WHERE \"acronym\" IN ('LGG','GBM') GROUP BY \"acronym\" ORDER BY \"acronym\"",
+          "assumptions": ["'acronym' identifies study: LGG = lower-grade glioma, GBM = glioblastoma.", "OS months = (days_to_death if Dead else days_to_last_followup)/30.44.", "One row per patient in the clinical table."]
+        },
+        {
+          "tool": "execute_query", "input": "run on live Snowflake", "status": "ok",
+          "columns": ["Subtype", "Patients", "Deaths", "Median OS (mo)"],
+          "rows": [["GBM", 590, 486, 12.11], ["LGG", 513, 126, 21.8]]
+        },
+        { "tool": "generate_plotly_chart", "input": "chart the result", "status": "ok" }
+      ],
+      "chart": {
+        "data": [{ "type": "bar", "x": ["GBM (grade IV)", "LGG (lower-grade)"], "y": [12.11, 21.8] }],
+        "layout": { "title": "Median Overall Survival: GBM vs LGG", "xaxis": { "title": "Glioma subtype" }, "yaxis": { "title": "Median OS (months)" } }
+      },
+      "answer": "GBM is dramatically more lethal: median overall survival 12.1 months with 486 deaths among 590 patients, versus 21.8 months and only 126 deaths among 513 LGG patients — roughly a 1.8× survival gap. This mirrors the well-established prognostic difference, and closely tracks IDH status, since most LGG are IDH-mutant and most GBM are IDH-wildtype."
+    },
+    {
+      "id": "imaging-availability",
+      "question": "What imaging is available for glioma patients, and of what type?",
+      "connection": "idc",
+      "steps": [
+        { "tool": "resolve_term", "input": "imaging modality", "status": "empty", "output": "No custom glossary entry in the IDC (imaging) connection — the agent reads the Modality field directly from the DICOM_ALL table." },
+        {
+          "tool": "generate_sql", "input": "English question → SQL (against the IDC imaging connection)", "status": "ok",
+          "sql": "SELECT \"collection_name\" AS collection, \"Modality\" AS modality,\n  COUNT(DISTINCT \"PatientID\") AS patients,\n  COUNT(DISTINCT \"SeriesInstanceUID\") AS series\nFROM \"IDC\".\"IDC_V17\".\"DICOM_ALL\"\nWHERE \"collection_name\" IN ('TCGA-LGG','TCGA-GBM')\nGROUP BY 1,2\nORDER BY patients DESC",
+          "assumptions": ["Glioma imaging lives in the IDC collections TCGA-LGG and TCGA-GBM.", "Patients counted as COUNT(DISTINCT PatientID); scans as COUNT(DISTINCT SeriesInstanceUID).", "Modality 'SM' = Slide Microscopy (digital pathology whole-slide images)."]
+        },
+        {
+          "tool": "execute_query", "input": "run on the live IDC (imaging) connection", "status": "ok",
+          "columns": ["Collection", "Modality", "Patients", "Series"],
+          "rows": [["TCGA-GBM", "SM", 230, 303], ["TCGA-LGG", "SM", 229, 301]]
+        },
+        { "tool": "generate_plotly_chart", "input": "chart the result", "status": "ok" }
+      ],
+      "chart": {
+        "data": [
+          { "type": "bar", "name": "Patients", "x": ["TCGA-GBM", "TCGA-LGG"], "y": [230, 229] },
+          { "type": "bar", "name": "Slide series", "x": ["TCGA-GBM", "TCGA-LGG"], "y": [303, 301] }
+        ],
+        "layout": { "title": "Glioma imaging in IDC — all digital pathology (SM)", "xaxis": { "title": "Collection" }, "yaxis": { "title": "Count" }, "barmode": "group" }
+      },
+      "answer": "All glioma imaging in IDC is digital pathology — whole-slide microscopy (SM). 459 patients have slides (GBM 230, LGG 229) across 604 series; there is no CT/MR in this subset. So for glioma the bridge here is really pathomics: linking tumour-slide images to genetics and outcome. (This question ran against the second dataset — the IDC imaging connection — not the genomics one.)"
+    },
+    {
+      "id": "child-idh1",
+      "question": "If a child inherits IDH1, what are the chances of survival?",
+      "connection": "pancancer-atlas-1",
+      "pinned": true,
+      "steps": [
+        { "tool": "resolve_term", "input": "inherited IDH1 mutation", "status": "empty", "output": "Guardrail: IDH1 mutations in glioma are somatic — acquired in the tumour, not inherited — and TCGA holds adult tumour samples with no germline-inheritance or paediatric data. The agent flags the premise instead of running a misleading query, and returns the answerable adult-survival context below." },
+        { "tool": "execute_query", "input": "context query — adult glioma survival by tumour IDH1 status", "status": "ok", "columns": ["Tumour IDH1 status", "Patients", "Median OS (mo)", "5-yr survival"], "rows": [["Mutant", 415, 94.4, "68%"], ["Wild-type", 474, 15.1, "8%"]] },
+        { "tool": "generate_plotly_chart", "input": "chart the context", "status": "ok" }
+      ],
+      "chart": {
+        "data": [{ "type": "bar", "x": ["IDH1 Mutant", "IDH1 Wild-type"], "y": [94.4, 15.1] }],
+        "layout": { "title": "Median survival by tumour IDH1 status (adult glioma) — context, not inheritance", "xaxis": { "title": "Tumour IDH1 status" }, "yaxis": { "title": "Median OS (months)" } }
+      },
+      "answer": "Important — this can't be answered as asked. The IDH1 mutations in glioma are somatic (acquired in the tumour), not inherited, and TCGA contains adult tumour samples with no germline-inheritance or paediatric data. So 'a child inheriting IDH1' is not something these datasets describe. What the data does show, for adults whose glioma carries an IDH1 mutation: markedly better survival — median ~94 months vs ~15 months for IDH1-wild-type, and 5-year survival 68% vs 8%. (Rare inherited enchondromatosis syndromes involving IDH — Ollier disease, Maffucci syndrome — exist but are not represented in this data.)"
+    }
+  ]
+}

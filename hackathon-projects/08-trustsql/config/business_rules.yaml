@@ -1,0 +1,18 @@
+rules:
+  - id: active_customer_filter
+    description: Active customers must have status = 'Active' on USERS
+    table: USERS
+    column: status
+    expected_value: Active
+    severity: high
+
+  - id: completed_orders_only
+    description: Revenue metrics should exclude non-completed orders
+    table: ORDERS
+    column: status
+    expected_value: Complete
+    severity: high
+
+  - id: revenue_grain
+    description: Revenue should be summed at order_item level with distinct order awareness
+    severity: medium

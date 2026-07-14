@@ -1,0 +1,14 @@
+# Runtime deps for the ClearPath FastAPI backend (mirrors pyproject.toml).
+# Render installs from this file (pyproject has no build-system, so `pip install .`
+# won't work). Keep in sync with pyproject.toml [project.dependencies].
+fastapi
+uvicorn[standard]
+openai
+pydantic>=2
+python-dotenv
+requests
+psycopg2-binary
+pyyaml
+pypdf
+python-multipart
+pyjwt[crypto]

@@ -1,0 +1,6 @@
+# Project-scoped connection to the public Emergence.ai CRAFT documentation MCP.
+[mcp_servers.emergence-craft]
+url = "https://docs.emergence.ai/mcp"
+
+# A live tenant server is intentionally not committed. Generate a local,
+# authorization-gated profile through EmergeGPT's MCP Builder.

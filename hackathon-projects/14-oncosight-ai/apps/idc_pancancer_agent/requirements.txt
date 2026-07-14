@@ -1,0 +1,1 @@
+-r ../seller_delivery_agent/requirements.txt

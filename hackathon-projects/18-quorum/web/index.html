@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quorum — On-Chain Threat Intelligence</title>
+<style>
+  :root{
+    --bg:#0a0a0a; --surface:#141414; --surface-solid:#141414; --surface-2:#1f1f1f;
+    --border:#242424; --border-soft:rgba(255,255,255,.05);
+    --text:#ffffff; --muted:#8b8f94; --muted-2:#b6babf;
+    --blue:#37e0a0; --amber:#f0b45f; --green:#37e0a0; --red:#f0616d;
+    --sans:-apple-system,"Inter","Segoe UI",system-ui,sans-serif;
+    --mono:ui-monospace,"JetBrains Mono","SF Mono",Menlo,monospace;
+    --r-card:8px; --r-in:7px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  html{background:#0a0b0d}
+  body{
+    background:#0a0b0d; color:var(--text); font-family:var(--sans);
+    font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; position:relative;
+  }
+  /* faint engineered grid — observatory structure, no gradients */
+  body::after{content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,.016) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.016) 1px, transparent 1px);
+    background-size:54px 54px;
+    -webkit-mask-image:radial-gradient(circle at 50% 0%, #000, transparent 72%);
+    mask-image:radial-gradient(circle at 50% 0%, #000, transparent 72%);}
+  .wrap{max-width:1220px; margin:0 auto; padding:0 24px; position:relative; z-index:1}
+
+  /* top bar */
+  .topbar{display:flex; align-items:center; gap:22px; height:56px;
+    border-bottom:1px solid var(--border); position:sticky; top:0; z-index:30; background:var(--bg)}
+  .brand{display:flex; align-items:center; gap:9px; font-weight:600; letter-spacing:-.02em}
+  .brand .mark{color:var(--text)}
+  .brand .bname{font-size:16px; letter-spacing:-.01em}
+  .brand small{color:var(--muted); font-weight:400; margin-left:2px; font-size:12px; white-space:nowrap}
+  @media(max-width:1240px){.brand small{display:none}}
+  .topbar .nav{margin:0}
+  .appbar-right{margin-left:auto; display:flex; align-items:center; gap:10px}
+  .appbar-right .field{flex:0 0 300px; height:38px}
+  .appbar-right .run{height:38px; padding:0 18px; font-size:13px}
+  .onduty{font-family:var(--mono); font-size:11px; color:var(--green); display:flex;
+    align-items:center; gap:6px; white-space:nowrap}
+  .onduty .pulse{width:7px;height:7px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 8px var(--green); animation:blink 1.4s infinite}
+  .stack{color:var(--muted); font-size:12px; font-family:var(--mono)}
+  .stack b{color:var(--muted-2); font-weight:500}
+
+  /* view nav — segmented tab control */
+  .nav{display:inline-flex; gap:2px; margin:0; padding:3px;
+    background:var(--surface); border:1px solid var(--border); border-radius:8px}
+  .nav a{cursor:pointer; font-family:var(--sans); font-weight:500; font-size:13px;
+    color:var(--muted); padding:6px 13px; border-radius:5px; transition:.12s; user-select:none;
+    letter-spacing:-.01em}
+  .nav a:hover{color:var(--text)}
+  .nav a.active{color:var(--text); background:var(--surface-2)}
+
+  /* hero */
+  header.hero{padding:26px 0 14px}
+  .kicker{font-family:var(--mono); font-size:11px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--blue); margin:0 0 9px}
+  h1{font-size:34px; line-height:1.03; letter-spacing:-.03em; margin:0 0 9px;
+    font-weight:600; text-wrap:balance}
+  .sub{color:var(--muted); font-size:15px; max-width:620px; margin:0}
+
+  /* command bar */
+  .cmd{display:flex; gap:10px; margin:24px 0 14px; flex-wrap:wrap}
+  .field{flex:1 1 420px; display:flex; align-items:center; gap:9px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--r-in); padding:0 12px; height:46px}
+  .field:focus-within{border-color:var(--blue)}
+  .field span{color:var(--muted); font-family:var(--mono); font-size:12px}
+  .field input{flex:1; background:transparent; border:0; outline:0; color:var(--text);
+    font-family:var(--mono); font-size:13.5px; letter-spacing:-.01em}
+  button.run{height:46px; padding:0 20px; border:0; border-radius:7px;
+    background:var(--text); color:#0a0a0a; font-weight:600; font-size:13.5px; cursor:pointer;
+    font-family:var(--sans); transition:opacity .15s; letter-spacing:-.01em}
+  button.run:hover{opacity:.9}
+  button.run:disabled{opacity:.5; cursor:default}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:28px}
+  .chip{font-family:var(--mono); font-size:12px; color:var(--muted-2);
+    background:transparent; border:1px solid var(--border); border-radius:99px;
+    padding:6px 12px; cursor:pointer; transition:.15s}
+  .chip:hover{border-color:var(--muted-2); color:var(--text)}
+  .chip b{color:var(--text); font-weight:500}
+
+  /* stat tiles */
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); margin:20px 0 14px;
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--r-card); overflow:hidden}
+  @media(max-width:720px){.stats{grid-template-columns:1fr}}
+  .stat{padding:13px 18px; border-left:1px solid var(--border)}
+  .stat:first-child{border-left:0}
+  .stat .n{font-family:var(--mono); font-size:22px; font-weight:600; letter-spacing:-.02em; color:var(--text)}
+  .stat .l{color:var(--muted); font-size:10.5px; margin-top:3px; font-family:var(--mono);
+    letter-spacing:.06em; text-transform:uppercase}
+  .stat .pulse{display:inline-block; width:7px;height:7px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 8px var(--green); margin-right:7px; animation:blink 1.4s infinite; vertical-align:middle}
+
+  /* threat board */
+  .board-panel{margin-bottom:26px}
+  .dispatch{margin-left:auto; margin-right:12px; font-family:var(--mono); font-size:11.5px;
+    color:var(--blue); background:rgba(55,224,160,.1); border:1px solid rgba(55,224,160,.4);
+    border-radius:99px; padding:6px 13px; cursor:pointer; transition:.15s}
+  .dispatch:hover{background:rgba(55,224,160,.2); color:#cfe4ff}
+  .board-panel .live{margin-left:0}
+  .btbl{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px}
+  .btbl th{text-align:left; color:var(--muted); font-weight:400; padding:9px 16px;
+    font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
+    border-bottom:1px solid var(--border)}
+  .btbl th.r,.btbl td.r{text-align:right}
+  .btbl td{padding:8px 16px; color:var(--muted-2); border-bottom:1px solid var(--surface-2)}
+  .btbl tbody tr{cursor:pointer; transition:background .12s}
+  .btbl tbody tr:hover{background:var(--surface-2)}
+  .btbl tbody tr:hover td:first-child{color:var(--text)}
+  .btbl .sc{font-weight:600}
+  .btbl .sc.hi{color:var(--red)} .btbl .sc.mid{color:var(--amber)}
+  .btbl .go{color:var(--blue); font-size:11px; opacity:0; transition:.12s}
+  .btbl tbody tr:hover .go{opacity:1}
+  .ccell{display:flex; align-items:center; gap:10px}
+  .cbar{flex:0 0 110px; height:5px; background:var(--surface-2); border-radius:99px; overflow:hidden}
+  .cbar i{display:block; height:100%; background:var(--red); border-radius:99px}
+  .act-panel{margin-bottom:20px}
+  #act{padding:14px 12px 6px}
+  .yr{color:var(--muted); font-family:var(--mono); font-size:11px}
+  /* monitor two-column */
+  .mongrid{display:grid; grid-template-columns:1.7fr 1fr; gap:16px; margin-bottom:16px; align-items:start}
+  @media(max-width:900px){.mongrid{grid-template-columns:1fr}}
+  .mongrid .board-panel{margin-bottom:0}
+  .sig{display:flex; gap:11px; align-items:flex-start; padding:11px 16px; border-bottom:1px solid var(--surface-2)}
+  .sig:last-child{border-bottom:0}
+  .sig .d{width:7px; height:7px; border-radius:50%; margin-top:4px; flex:0 0 auto; background:var(--muted)}
+  .sig .d.hi{background:var(--red); box-shadow:0 0 7px rgba(240,97,109,.45)}
+  .sig .d.mid{background:var(--amber)}
+  .sig .sx b{display:block; color:var(--text); font-size:12.5px; font-weight:600; letter-spacing:-.01em}
+  .sig .sx span{display:block; color:var(--muted); font-size:11px; font-family:var(--mono); margin-top:2px; line-height:1.4}
+
+  /* grid */
+  .grid{display:grid; grid-template-columns:1.55fr 1fr; gap:20px; padding-bottom:56px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .panel{background:var(--surface); border:1px solid var(--border); border-radius:var(--r-card)}
+  .panel.console{box-shadow:none}
+  .phead{display:flex; align-items:center; gap:10px; padding:13px 16px;
+    border-bottom:1px solid var(--border)}
+  .traffic{display:flex; gap:6px}
+  .traffic i{width:10px; height:10px; border-radius:50%; background:var(--surface-2);
+    display:block; border:1px solid var(--border)}
+  .ptitle{font-family:var(--mono); font-size:11px; color:var(--muted); letter-spacing:.14em; text-transform:uppercase}
+  .live{margin-left:auto; display:flex; align-items:center; gap:7px; font-family:var(--mono);
+    font-size:11px; color:var(--muted)}
+  .live .pulse{width:7px; height:7px; border-radius:50%; background:var(--muted)}
+  .live.on .pulse{background:var(--green); box-shadow:0 0 8px var(--green);
+    animation:blink 1.2s infinite}
+  @keyframes blink{50%{opacity:.35}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* console body */
+  .log{height:520px; overflow:auto; padding:16px; font-family:var(--mono);
+    font-size:12.5px; line-height:1.65; white-space:pre-wrap; word-break:break-word}
+  .log::-webkit-scrollbar{width:10px}
+  .log::-webkit-scrollbar-thumb{background:var(--surface-2); border-radius:99px}
+  .log .l{padding:1px 0}
+  .log .think{color:var(--muted-2); border-top:1px solid var(--surface-2);
+    margin-top:9px; padding-top:9px}
+  .log .think:first-child{border-top:0; margin-top:0; padding-top:0}
+  .log .tool{color:var(--blue); font-weight:500; margin-top:3px}
+  .log .tool::before{content:'▶ '; opacity:.75}
+  .log .res{color:var(--muted); padding:3px 0 3px 12px; border-left:2px solid rgba(55,224,160,.25);
+    margin:2px 0 2px 4px; background:rgba(55,224,160,.03); border-radius:0 4px 4px 0}
+  .log .head{color:var(--text); font-weight:600}
+  .log .dim{color:#3a3d42}
+  .log .empty{color:var(--muted); font-style:normal}
+
+  /* verdict */
+  .verdict{min-height:520px; display:flex; flex-direction:column}
+  .vbody{padding:18px 20px; flex:1; display:flex; flex-direction:column; gap:16px}
+  .vempty{margin:auto; text-align:center; color:var(--muted); font-size:13px; max-width:220px}
+  .vempty .big{font-size:26px; margin-bottom:8px; opacity:.5}
+  .badge{display:inline-flex; align-items:center; gap:8px; align-self:flex-start;
+    font-family:var(--mono); font-size:12px; letter-spacing:.04em; text-transform:uppercase;
+    padding:7px 12px; border-radius:99px; border:1px solid}
+  .badge.rug{color:var(--red); border-color:rgba(226,71,86,.4); background:rgba(226,71,86,.08)}
+  .badge.legit{color:var(--green); border-color:rgba(78,190,150,.4); background:rgba(78,190,150,.08)}
+  .badge.susp{color:var(--amber); border-color:rgba(255,161,108,.4); background:rgba(255,161,108,.08)}
+  .badge.unknown{color:var(--muted); border-color:var(--border)}
+  .badge .d{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+  .vtop{display:flex; align-items:center; justify-content:space-between; gap:12px}
+  .gauge{flex:0 0 auto}
+  .gauge .gsvg{width:116px; height:116px; display:block}
+  .score{display:flex; align-items:baseline; gap:8px}
+  .score .n{font-family:var(--mono); font-size:48px; font-weight:600; letter-spacing:-.04em; line-height:1}
+  .score .d{color:var(--muted); font-family:var(--mono); font-size:14px}
+  .score .lbl{margin-left:auto; color:var(--muted); font-size:11px; font-family:var(--mono);
+    text-transform:uppercase; letter-spacing:.1em}
+  .meter{height:6px; border-radius:99px; background:var(--surface-2); overflow:hidden}
+  .meter i{display:block; height:100%; border-radius:99px; transition:width .8s ease}
+  .vcard{border-top:1px solid var(--border); padding-top:14px; color:var(--muted-2);
+    font-size:13px; line-height:1.6; overflow:auto}
+  .vcard h4{color:var(--text); font-size:12px; font-family:var(--mono); letter-spacing:.06em;
+    text-transform:uppercase; margin:16px 0 6px}
+  .vcard b{color:var(--text); font-weight:600}
+  .vcard code, .vcard .rule{font-family:var(--mono); font-size:12px; color:var(--amber)}
+  .vcard ul{margin:6px 0; padding-left:18px}
+  .vcard li{margin:4px 0}
+
+  /* clone family / ring */
+  .ring-panel{margin-bottom:20px}
+  .ringmsg{padding:15px 16px; font-size:13.5px; line-height:1.6; color:var(--muted-2)}
+  .ringmsg.bad{color:var(--muted-2)}
+  .ringmsg.ok{color:var(--muted)}
+  .ringmsg b{color:var(--text); font-weight:600}
+  .ringtbl{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12.5px}
+  .ringtbl th{text-align:left; color:var(--muted); font-weight:400; padding:9px 16px;
+    border-top:1px solid var(--border); border-bottom:1px solid var(--border)}
+  .ringtbl td{padding:10px 16px; color:var(--muted-2); border-bottom:1px solid var(--surface-2)}
+  .ringtbl tr.tgt td{color:var(--red); background:rgba(226,71,86,.07)}
+  .ringtbl .tag{color:var(--red); font-size:11px}
+
+  /* graph */
+  .graph-panel{margin-bottom:28px}
+  .flags{display:flex; gap:8px; margin-left:auto; flex-wrap:wrap}
+  .flag{font-family:var(--mono); font-size:11px; padding:4px 9px; border-radius:99px;
+    border:1px solid; display:inline-flex; align-items:center; gap:6px}
+  .flag .d{width:6px;height:6px;border-radius:50%;background:currentColor}
+  .flag.mixer{color:var(--red); border-color:rgba(226,71,86,.4)}
+  .flag.mint,.flag.burn{color:var(--amber); border-color:rgba(255,161,108,.4)}
+  .flag.dex,.flag.exchange{color:var(--blue); border-color:rgba(55,224,160,.4)}
+  #graph{position:relative; height:440px}
+  #graph svg{display:block}
+  .gempty{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:var(--muted); font-family:var(--mono); font-size:13px}
+  .legend{display:flex; gap:16px; flex-wrap:wrap; padding:10px 16px; border-top:1px solid var(--border);
+    font-family:var(--mono); font-size:11px; color:var(--muted)}
+  .legend span{display:inline-flex; align-items:center; gap:6px}
+  .legend i{width:9px;height:9px;border-radius:50%;display:block}
+
+  /* protect / API page */
+  .pintro{color:var(--muted-2); font-size:14px; line-height:1.6; max-width:770px; margin:0 0 16px}
+  .pintro b{color:var(--text)}
+  .apibar{display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap}
+  .integ{display:grid; grid-template-columns:repeat(3,1fr); gap:16px}
+  @media(max-width:820px){.integ{grid-template-columns:1fr}}
+  .icard{overflow:hidden}
+  .ihead{padding:13px 16px; border-bottom:1px solid var(--border); font-family:var(--mono);
+    font-size:12.5px; color:var(--muted-2)}
+  .code{margin:0; padding:14px 16px; font-family:var(--mono); font-size:11.5px; line-height:1.65;
+    color:var(--muted-2); white-space:pre-wrap; overflow-x:auto}
+  .code .k{color:#c792ea} .code .s{color:#a8d98a} .code .c{color:#5b5e66} .code .n{color:var(--amber)}
+  .pipe{display:flex; align-items:stretch; gap:10px; padding:16px; flex-wrap:wrap}
+  .pipe .step{flex:1; min-width:150px; background:var(--surface-2); border:1px solid var(--border);
+    border-radius:10px; padding:12px 14px}
+  .pipe .step b{display:block; color:var(--text); font-family:var(--mono); font-size:12.5px; margin-bottom:5px}
+  .pipe .step span{color:var(--muted); font-size:12px; line-height:1.45}
+  .pipe .arrow{display:flex; align-items:center; color:var(--blue); font-family:var(--mono)}
+  @media(max-width:820px){.pipe .arrow{display:none}}
+  .riskcard{display:flex; gap:18px; align-items:center; padding:16px; border:1px solid var(--border);
+    border-radius:12px; background:var(--surface-2); flex-wrap:wrap}
+  .action{font-family:var(--mono); font-size:13px; letter-spacing:.1em; text-transform:uppercase;
+    padding:11px 17px; border-radius:10px; border:1px solid; font-weight:600}
+  .action.block{color:var(--red); border-color:rgba(226,71,86,.5); background:rgba(226,71,86,.1)}
+  .action.warn{color:var(--amber); border-color:rgba(255,161,108,.5); background:rgba(255,161,108,.1)}
+  .action.allow{color:var(--green); border-color:rgba(78,190,150,.5); background:rgba(78,190,150,.1)}
+  .risksig{display:flex; gap:8px; flex-wrap:wrap}
+  .risksig span{font-family:var(--mono); font-size:11px; color:var(--muted-2); border:1px solid var(--border);
+    border-radius:99px; padding:4px 9px}
+
+  /* campaigns */
+  .oprow{display:flex; align-items:center; gap:12px; padding:12px 16px;
+    border-bottom:1px solid var(--surface-2); cursor:pointer; transition:.12s}
+  .oprow:hover{background:var(--surface-2)}
+  .oprow.active{background:rgba(226,71,86,.08); box-shadow:inset 3px 0 0 var(--red)}
+  .opfp{font-family:var(--mono); font-size:12px; color:var(--muted-2); flex:1}
+  .oprow.active .opfp{color:var(--text)}
+  .opbadge{font-family:var(--mono); font-size:11px; padding:3px 9px; border-radius:99px;
+    border:1px solid rgba(226,71,86,.4); color:var(--red); white-space:nowrap}
+  .opmeta{font-family:var(--mono); font-size:10.5px; color:var(--muted); text-align:right;
+    min-width:78px; line-height:1.5}
+  #campaign{position:relative; height:456px; overflow:hidden}
+  #campaign svg{display:block; width:100%; height:456px}
+
+  footer{border-top:1px solid var(--border); padding:18px 0; color:var(--muted);
+    font-size:12px; font-family:var(--mono); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 319 355" width="26" height="29" aria-hidden="true"><path d="M155.277 22.1028C196.801 20.6064 237.251 35.4952 267.899 63.5559C298.488 91.435 316.682 130.372 318.441 171.722C320.022 212.76 305.011 252.706 276.798 282.549C247.018 314.459 207.776 331.358 164.366 332.91C164.303 332.915 164.242 332.917 164.179 332.922C122.143 334.252 80.3782 318.535 49.6678 290.153C19.1944 262.244 1.30241 223.199 0.0623749 181.896C-1.09431 141.391 13.8756 102.084 41.6815 72.6096C71.979 39.988 110.41 23.8389 154.604 22.1565C154.827 22.1389 155.052 22.1206 155.277 22.1028ZM90.0887 209.914C63.7505 219.859 52.4244 251.875 61.868 277.454C68.4616 295.317 87.05 307.401 103.817 314.806C111.613 318.256 119.72 320.951 128.029 322.858C137.128 324.924 146.411 326.075 155.74 326.293C155.895 317.228 155.932 309.388 154.72 300.304C151.28 274.6 138.851 250.526 120.999 231.861C113.696 224.224 104.42 216.888 95.0428 211.997C94.0164 211.462 91.1413 210.062 90.0887 209.914ZM228.217 209.894C202.034 221.504 181.246 247.217 170.994 273.571C163.744 292.207 162.502 306.737 162.818 326.293C173.096 325.909 180.92 325.114 191.034 322.93C213.309 317.868 239.857 305.762 252.52 285.936C267.154 263.023 259.512 227.827 236.205 213.49C234.134 212.214 230.607 210.429 228.217 209.894ZM159.361 63.4954C153.382 95.5386 135.128 123.982 108.489 142.767C87.3497 157.454 62.7581 165.354 37.1464 166.863C27.155 167.451 17.1015 167.131 7.08874 167.214C6.30046 174.165 6.49033 178.412 6.88952 185.327C18.8948 185.313 30.867 185.011 42.826 186.085C73.1542 188.808 101.651 201.328 123.295 222.939C138.708 238.548 150.073 257.687 156.398 278.691C157.705 283.044 158.365 286.613 159.343 290.994C160.961 284.498 161.496 280.607 163.81 273.845C173.586 244.825 193.255 220.165 219.374 204.178C236.937 193.602 258.264 187.257 278.648 185.831C289.456 185.074 300.592 185.323 311.456 185.321C312.265 180.053 311.921 172.497 311.431 167.191C299.76 167.205 288.021 167.498 276.399 166.5C246.162 163.906 216.261 151.394 194.667 129.794C178.575 113.696 166.752 92.4571 160.984 70.4632C160.485 68.5597 160.023 65.1579 159.361 63.4954ZM162.811 28.7532C162.713 36.3768 162.638 42.3517 163.496 50.0296C166.437 76.5788 178.106 101.401 196.678 120.601C203.871 127.973 215.978 137.945 225.662 141.646C233.834 139.273 241.178 134.659 246.858 128.324C266.063 106.68 264.151 75.014 242.085 56.2913C219.852 37.4245 191.482 29.5779 162.811 28.7532ZM155.732 28.7591C153.838 28.8076 151.894 28.8288 150.012 28.9944C122.328 30.7429 89.3091 40.8781 70.4784 62.3059C61.9143 72.0775 57.6633 84.8953 58.6903 97.8479C59.5511 110.009 65.2245 122.842 74.3192 131.062C79.9191 136.077 85.6347 139.639 92.9667 141.639C111.46 133.055 126.943 117.492 137.698 100.372C151.345 78.6496 156.891 54.2575 155.732 28.7591Z" fill="currentColor"/></svg>
+        <span class="bname">Quorum</span><small>/ on-chain threat intel</small>
+      </div>
+      <nav class="nav">
+        <a data-v="overview" class="active" onclick="showView('overview')">Monitor</a>
+        <a data-v="investigation" onclick="showView('investigation')">Investigate</a>
+        <a data-v="campaigns" onclick="showView('campaigns');loadOperators()">Campaigns</a>
+        <a data-v="protect" onclick="showView('protect')">Protect</a>
+      </nav>
+      <div class="appbar-right">
+        <label class="field"><span>0x</span><input id="token" spellcheck="false"
+          value="0008a519b43d1dd0d81e08b4d569c769524e0593" /></label>
+        <button class="run" id="run">Investigate</button>
+        <span class="onduty"><span class="pulse"></span>on duty</span>
+      </div>
+    </div>
+    <div class="chips" id="chips" style="display:none"></div>
+
+    <div class="view" id="v-overview">
+    <div class="stats" id="stats">
+      <div class="stat"><div class="n">—</div><div class="l">loading…</div></div>
+      <div class="stat"><div class="n">—</div><div class="l">loading…</div></div>
+      <div class="stat"><div class="n">—</div><div class="l">loading…</div></div>
+    </div>
+
+    <div class="mongrid">
+    <section class="panel board-panel">
+      <div class="phead">
+        <div class="ptitle">autonomous threat feed</div>
+        <button class="dispatch" onclick="autoDispatch()">Dispatch agent → #1 threat</button>
+        <div class="live on"><span class="pulse"></span><span>agent on duty</span></div>
+      </div>
+      <div id="board"><div class="gempty" style="height:110px">scanning the chain for high-risk tokens…</div></div>
+    </section>
+
+    <section class="panel sigs-panel">
+      <div class="phead"><div class="ptitle">detection signals</div>
+        <div class="live"><span class="yr">scored per token</span></div></div>
+      <div class="sigs">
+        <div class="sig"><span class="d hi"></span><div class="sx"><b>Holder concentration</b><span>top-1 address' share of token supply</span></div></div>
+        <div class="sig"><span class="d hi"></span><div class="sx"><b>Deployer dominance</b><span>creator wallet retains the float</span></div></div>
+        <div class="sig"><span class="d mid"></span><div class="sx"><b>Lifecycle collapse</b><span>volume pumps, then dies inside a day</span></div></div>
+        <div class="sig"><span class="d mid"></span><div class="sx"><b>Wash-trading</b><span>circular self-transfers inflate activity</span></div></div>
+        <div class="sig"><span class="d hi"></span><div class="sx"><b>Bytecode clone-family</b><span>identical contract code across a rug-kit</span></div></div>
+      </div>
+    </section>
+    </div>
+
+    <section class="panel act-panel">
+      <div class="phead"><div class="ptitle">chain activity · transactions / year</div>
+        <div class="live"><span class="yr">2015 – 2024</span></div></div>
+      <div id="act"></div>
+    </section>
+    </div><!--/overview-->
+
+    <div class="view" id="v-investigation" style="display:none">
+    <div class="grid">
+      <section class="panel console">
+        <div class="phead">
+          <div class="traffic"><i></i><i></i><i></i></div>
+          <div class="ptitle">investigation.log</div>
+          <div class="live" id="live"><span class="pulse"></span><span id="livetxt">idle</span></div>
+        </div>
+        <div class="log" id="log"><div class="l empty">Awaiting a token. Reasoning, queries, and evidence stream here in real time.</div></div>
+      </section>
+
+      <section class="panel verdict">
+        <div class="phead"><div class="ptitle">verdict</div></div>
+        <div class="vbody" id="vbody">
+          <div class="vempty">The verdict lands here — <b style="color:var(--text)">RUG / SUSPICIOUS / LEGIT</b>, a risk gauge, the evidence, and a shippable detection rule — once the agent finishes its investigation.</div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" id="lifePanel" style="display:none; margin-bottom:20px">
+      <div class="phead"><div class="ptitle">token lifecycle · activity over time</div>
+        <div class="live"><span class="yr">pump → collapse</span></div></div>
+      <div id="lifechart"></div>
+    </section>
+
+    <section class="panel ring-panel" id="ringPanel" style="display:none">
+      <div class="phead">
+        <div class="ptitle">clone family · serial-deployer check</div>
+        <div class="flags" id="ringFlag"></div>
+      </div>
+      <div id="ring"></div>
+    </section>
+
+    <section class="panel graph-panel">
+      <div class="phead">
+        <div class="ptitle">fund-flow map</div>
+        <div class="flags" id="flags"></div>
+      </div>
+      <div id="graph"><div class="gempty">The token's transfer network renders here — mint, holders, and any known mixer / exchange / DEX counterparties flagged.</div></div>
+      <div class="legend" id="legend"></div>
+    </section>
+    </div><!--/investigation-->
+
+    <div class="view" id="v-campaigns" style="display:none">
+      <p class="pintro" style="margin-top:16px">Quorum clusters all <b>65,639</b> ERC-20 contracts by exact
+        bytecode fingerprint, then cross-references each cluster with real rug behavior — surfacing the
+        <b>rug-kits</b> that mass-produce scams. This is entity resolution at chain scale: one fingerprint,
+        a whole fleet of rugs.</p>
+      <div class="stats" id="opstats" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat"><div class="n">—</div><div class="l">loading…</div></div>
+        <div class="stat"><div class="n">—</div><div class="l">loading…</div></div>
+        <div class="stat"><div class="n">—</div><div class="l">loading…</div></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1.35fr; padding-bottom:0">
+        <section class="panel">
+          <div class="phead"><div class="ptitle">rug-kit operators</div>
+            <div class="live on"><span class="pulse"></span><span>resolved</span></div></div>
+          <div id="oplist"><div class="gempty" style="height:200px">◍ clustering 65k contracts…</div></div>
+        </section>
+        <section class="panel console" id="campanel">
+          <div class="phead">
+            <div class="traffic"><i></i><i></i><i></i></div>
+            <div class="ptitle" id="camtitle">operator campaign · link chart</div>
+            <div class="live" id="camlive"><span class="pulse"></span><span id="camstat">select an operator</span></div>
+          </div>
+          <div id="campaign"><div class="gempty" style="height:440px">Select a rug-kit operator to resolve its campaign →</div></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="view" id="v-protect" style="display:none">
+      <section class="panel" style="margin-bottom:20px">
+        <div class="phead"><div class="ptitle">quorum protect · risk API</div>
+          <div class="stack">GET <b>/api/risk</b></div></div>
+        <div style="padding:18px 20px">
+          <p class="pintro">Wallets, exchanges, and DeFi protocols call this endpoint before every
+            transaction. One integration screens <b>every user, on every token, automatically</b> —
+            not one address at a time. This is how Quorum protects at scale.</p>
+          <div class="apibar">
+            <label class="field"><span>0x</span><input id="rtoken" spellcheck="false"
+              value="0008a519b43d1dd0d81e08b4d569c769524e0593" /></label>
+            <button class="run" onclick="checkRisk()">Query risk API</button>
+          </div>
+          <div id="riskout"></div>
+        </div>
+      </section>
+
+      <div class="integ">
+        <section class="panel icard">
+          <div class="ihead">👛 Wallet · pre-swap guard</div>
+          <pre class="code"><span class="c">// before any swap, screen the token</span>
+const r = <span class="k">await</span> fetch(
+  <span class="s">`https://api.quorum.sh/risk?token=${'{'}token{'}'}`</span>
+).then(r => r.json());
+
+<span class="k">if</span> (r.action === <span class="s">'block'</span>)
+  return refuseSwap(r);  <span class="c">// 99/100 — rug</span></pre>
+        </section>
+        <section class="panel icard">
+          <div class="ihead">🏦 Exchange · deposit screening</div>
+          <pre class="code"><span class="c"># screen every incoming token deposit</span>
+curl api.quorum.sh/risk?token=0x…
+
+<span class="c"># → { "verdict": "LIKELY RUG",</span>
+<span class="c">#     "action": "block",</span>
+<span class="c">#     "signals": ["clone family", …] }</span></pre>
+        </section>
+        <section class="panel icard">
+          <div class="ihead">🛡️ Protocol · listing firewall</div>
+          <pre class="code"><span class="c">// reject tokens Quorum flags</span>
+const {'{'} score {'}'} = <span class="k">await</span> quorum.risk(token);
+
+<span class="k">if</span> (score >= <span class="n">70</span>)
+  <span class="k">throw new</span> Error(<span class="s">'Blocked by Quorum'</span>);</pre>
+        </section>
+      </div>
+
+      <section class="panel" style="margin-top:20px">
+        <div class="phead"><div class="ptitle">how it deploys · autonomous pipeline</div></div>
+        <div class="pipe">
+          <div class="step"><b>1 · Monitor</b><span>Continuously scans every new contract &amp; token on-chain</span></div>
+          <div class="arrow">→</div>
+          <div class="step"><b>2 · Score</b><span>Deterministic risk API flags threats in milliseconds</span></div>
+          <div class="arrow">→</div>
+          <div class="step"><b>3 · Investigate</b><span>Agent auto-opens a case, unmasks the operator/ring</span></div>
+          <div class="arrow">→</div>
+          <div class="step"><b>4 · Protect</b><span>Wallets &amp; exchanges block the threat before users touch it</span></div>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      <span>Data: Spider 2.0 Ethereum sample · 25M txns · read-only Snowflake via CRAFT</span>
+      <span>Signals grounded in AML research (FlowScope, DenseFlow)</span>
+    </footer>
+  </div>
+
+<script>
+const PRESETS=[
+  {t:"🚩 Rug candidate", a:"0008a519b43d1dd0d81e08b4d569c769524e0593"},
+  {t:"✅ Airdrop / legit", a:"47a16e51bcc89c0015622fe83eb482a4522f6c5c"},
+  {t:"🔎 Concentration", a:"53b27466c3fa132f7e81d6399a776c55f21ad480"},
+];
+const chips=document.getElementById('chips');
+PRESETS.forEach(p=>{const c=document.createElement('button');c.className='chip';
+  c.innerHTML=p.t+' <b>0x'+p.a.slice(0,6)+'…</b>';
+  c.onclick=()=>{document.getElementById('token').value=p.a; run();}; chips.appendChild(c);});
+
+function fmt(n){return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?Math.round(n/1e3)+'k':n;}
+function renderActivity(){
+  const data=[['2015',12627],['2016',115092],['2017',838433],['2018',3417549],
+    ['2019',3187752],['2020',2362476],['2021',5511244],['2022',3934562],
+    ['2023',3790634],['2024',1711331]];
+  const W=1180,H=118,pad=12,n=data.length,bw=W/n,max=Math.max(...data.map(d=>d[1]));
+  let bars='';
+  data.forEach((d,i)=>{const h=(d[1]/max)*(H-42),x=i*bw+pad,y=H-26-h,w=bw-2*pad;
+    bars+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(2,h).toFixed(1)}" rx="3" fill="url(#actg)"/>`;
+    bars+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(2,h).toFixed(1)}" rx="3" fill="url(#dith)"/>`;
+    bars+=`<text x="${(x+w/2).toFixed(1)}" y="${H-8}" text-anchor="middle" fill="#5b5e66" font-size="10.5" font-family="ui-monospace,monospace">${d[0]}</text>`;});
+  const el=document.getElementById('act');
+  if(el) el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}"><defs>`
+    +`<linearGradient id="actg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4c525b" stop-opacity=".95"/>`
+    +`<stop offset="1" stop-color="#383d45" stop-opacity=".95"/></linearGradient>`
+    +`<pattern id="dith" width="4" height="4" patternUnits="userSpaceOnUse">`
+    +`<circle cx="1" cy="1" r="0.9" fill="#0a0c11" opacity="0.5"/>`
+    +`<circle cx="3" cy="3" r="0.9" fill="#0a0c11" opacity="0.5"/></pattern></defs>${bars}</svg>`;
+}
+let OVERVIEW=null;
+function autoDispatch(){
+  const b = OVERVIEW && OVERVIEW.board && OVERVIEW.board[0];
+  if(!b) return;
+  document.getElementById('token').value = b.token.replace(/^0x/,'');
+  window.scrollTo({top:0,behavior:'smooth'});
+  run(); // run() auto-switches to Investigation and dispatches the agent
+}
+async function loadOverview(){
+  try{
+    const d=await (await fetch('/api/overview')).json();
+    OVERVIEW=d;
+    const s=d.stats;
+    document.getElementById('stats').innerHTML=
+      `<div class="stat"><div class="n">${fmt(s.transactions)}</div><div class="l"><span class="pulse"></span>transactions analyzed</div></div>`
+     +`<div class="stat"><div class="n">${s.tokens.toLocaleString()}</div><div class="l">ERC-20 tokens monitored</div></div>`
+     +`<div class="stat"><div class="n">${fmt(s.contracts)}</div><div class="l">contracts fingerprinted</div></div>`;
+    const rows=(d.board||[]).map(b=>`<tr onclick="investigateToken('${b.token}')">`
+      +`<td>${b.short} <span class="go">investigate →</span></td>`
+      +`<td><div class="ccell"><div class="cbar"><i style="width:${Math.min(100,b.concentration)}%"></i></div>`
+      +`<span>${b.concentration}%</span></div></td><td class="r">${b.holders}</td>`
+      +`<td class="r">${b.lifespan}d</td>`
+      +`<td class="r sc ${b.score>=90?'hi':'mid'}">${b.score}</td></tr>`).join('');
+    document.getElementById('board').innerHTML=
+      `<table class="btbl"><thead><tr><th>token</th><th>top-1 concentration</th>`
+      +`<th class="r">holders</th><th class="r">lifespan</th><th class="r">threat</th></tr></thead>`
+      +`<tbody>${rows}</tbody></table>`;
+    renderActivity();
+  }catch(e){document.getElementById('board').innerHTML='<div class="gempty" style="height:100px">Threat board unavailable.</div>';}
+}
+/* ---- Campaigns: chain-wide rug-kit operator resolution ---- */
+let OPS=null;
+async function loadOperators(){
+  if(OPS) return;
+  try{
+    const d=await (await fetch('/api/operators')).json(); OPS=d;
+    document.getElementById('opstats').innerHTML=
+      `<div class="stat"><div class="n">${d.totals.operators}</div><div class="l"><span class="pulse"></span>rug-kit operators</div></div>`
+     +`<div class="stat"><div class="n">${d.totals.rug_tokens}</div><div class="l">rug tokens produced</div></div>`
+     +`<div class="stat"><div class="n">${d.totals.victims.toLocaleString()}</div><div class="l">wallets hit</div></div>`;
+    document.getElementById('oplist').innerHTML=d.operators.map((o,i)=>
+      `<div class="oprow${i===0?' active':''}" id="op${i}" onclick="showCampaign(${i})">`
+      +`<div class="opfp">${o.fp.slice(0,10)}… <span style="color:var(--muted)">· ${o.cluster_tokens} tokens · ${o.rug_rate}% rug</span></div>`
+      +`<div class="opbadge">${o.rug_tokens} rugs</div>`
+      +`<div class="opmeta">${o.victims.toLocaleString()} hit<br>${o.first_deploy.slice(0,4)}–${o.last_deploy.slice(0,4)}</div></div>`).join('');
+    showCampaign(0);
+  }catch(e){document.getElementById('oplist').innerHTML='<div class="gempty" style="height:200px">Operators unavailable.</div>';}
+}
+function ease3(x){return 1-Math.pow(1-x,3);}
+function hexagon(cx,cy,r){let p=[];for(let k=0;k<6;k++){const a=Math.PI/6+k*Math.PI/3;
+  p.push((cx+Math.cos(a)*r).toFixed(1)+','+(cy+Math.sin(a)*r).toFixed(1));}
+  return `<polygon points="${p.join(' ')}" fill="rgba(226,71,86,.18)" stroke="#e24756" stroke-width="2" style="filter:drop-shadow(0 0 11px rgba(226,71,86,.6))"/>`;}
+async function showCampaign(i){
+  if(!OPS) return; const o=OPS.operators[i];
+  document.querySelectorAll('.oprow').forEach((r,j)=>r.classList.toggle('active',j===i));
+  document.getElementById('camtitle').textContent='operator '+o.fp.slice(0,8)+'… · '+o.rug_tokens+' rug tokens';
+  document.getElementById('camstat').textContent='resolving…';
+  const el=document.getElementById('campaign');
+  el.innerHTML='<div class="gempty" style="height:440px">◍ resolving campaign fleet…</div>';
+  try{
+    const d=await (await fetch('/api/operator?fp='+o.fp+'&limit=45')).json();
+    animateCampaign(o, d.members||[], el);
+  }catch(e){ el.innerHTML='<div class="gempty" style="height:440px">Campaign unavailable.</div>'; }
+}
+function animateCampaign(o, members, el){
+  const W=760,H=456,cx=W/2,cy=H/2, N=Math.max(1,members.length);
+  const nodes=members.map((m,i)=>{const a=i*2.399963, rr=32+Math.sqrt(i/N)*185;
+    return {rug:m.rug, holders:m.holders||0, x:cx+Math.cos(a)*rr, y:cy+Math.sin(a)*rr,
+      r:m.rug?4.5+Math.min(6,(m.holders||0)/180):3.5};});
+  const t0=performance.now(), DUR=1600;
+  function frame(now){
+    const t=Math.min(1,(now-t0)/DUR), e=ease3(t);
+    let s=`<svg viewBox="0 0 ${W} ${H}">`;
+    s+=`<circle cx="${cx}" cy="${cy}" r="${(e*235).toFixed(1)}" fill="none" stroke="#37e0a0" stroke-width="1.5" opacity="${((1-t)*0.35).toFixed(2)}"/>`;
+    nodes.forEach((n,i)=>{const lp=Math.max(0,Math.min(1,(t-(i/N)*0.4)/0.5)); if(lp<=0)return;
+      const nx=cx+(n.x-cx)*ease3(lp), ny=cy+(n.y-cy)*ease3(lp), col=n.rug?'#e24756':'#3a3d42';
+      s+=`<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${col}" stroke-width="0.7" opacity="${(lp*(n.rug?0.55:0.18)).toFixed(2)}"/>`;});
+    nodes.forEach((n,i)=>{const lp=Math.max(0,Math.min(1,(t-(i/N)*0.4)/0.5)); if(lp<=0)return;
+      const nx=cx+(n.x-cx)*ease3(lp), ny=cy+(n.y-cy)*ease3(lp), col=n.rug?'#e24756':'#5b5e66';
+      const glow=n.rug?' style="filter:drop-shadow(0 0 5px rgba(226,71,86,.6))"':'';
+      s+=`<circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="${(n.r*lp).toFixed(1)}" fill="${col}22" stroke="${col}" stroke-width="1.3" opacity="${lp.toFixed(2)}"${glow}/>`;});
+    s+=hexagon(cx,cy,14+e*9);
+    s+=`<text x="${cx}" y="${cy+3.5}" text-anchor="middle" fill="#fff" font-size="9.5" letter-spacing="1" font-family="ui-monospace,monospace" opacity="${e.toFixed(2)}">RUG·KIT</text>`;
+    s+=`<text x="${cx}" y="${H-15}" text-anchor="middle" fill="#868f97" font-size="12" font-family="ui-monospace,monospace">${Math.floor(e*o.victims).toLocaleString()} wallets hit · ${o.rug_tokens} rug tokens · ${o.cluster_tokens} deployed</text>`;
+    s+=`</svg>`;
+    el.innerHTML=s;
+    if(t<1) requestAnimationFrame(frame);
+    else document.getElementById('camstat').textContent='resolved';
+  }
+  requestAnimationFrame(frame);
+}
+
+async function checkRisk(){
+  const tok='0x'+document.getElementById('rtoken').value.replace(/^0x/,'').trim();
+  const out=document.getElementById('riskout');
+  out.innerHTML='<div class="gempty" style="height:70px">◍ querying risk API…</div>';
+  try{
+    const d=await (await fetch('/api/risk?token='+encodeURIComponent(tok))).json();
+    const act=(d.action||'allow');
+    const sc=(d.risk_score==null?'?':d.risk_score);
+    const sigs=(d.signals||[]).map(s=>`<span>${s.name}: ${s.value}</span>`).join('');
+    out.innerHTML=`<div class="riskcard">`
+      +`<div class="action ${act}">${act}</div>`
+      +`<div><div style="font-family:var(--mono);font-size:26px;font-weight:600">${sc}`
+        +`<span style="color:var(--muted);font-size:14px">/100</span></div>`
+        +`<div style="color:var(--muted);font-size:12px;font-family:var(--mono)">${d.verdict||''}</div></div>`
+      +`<div style="flex:1"><div class="risksig">${sigs}</div></div></div>`
+      +`<pre class="code" style="margin-top:12px;border:1px solid var(--border);border-radius:10px">`
+      +`${JSON.stringify(d,null,2).replace(/</g,'&lt;')}</pre>`;
+  }catch(e){out.innerHTML='<div class="gempty" style="height:60px">API unavailable.</div>';}
+}
+function showView(name){
+  document.querySelectorAll('.view').forEach(v=>{v.style.display=(v.id==='v-'+name)?'':'none';});
+  document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('active', a.dataset.v===name));
+}
+function investigateToken(tok){
+  document.getElementById('token').value=tok.replace(/^0x/,'');
+  showView('investigation');
+  window.scrollTo({top:0,behavior:'smooth'});
+  run();
+}
+
+const logEl=document.getElementById('log');
+const live=document.getElementById('live'), liveTxt=document.getElementById('livetxt');
+const runBtn=document.getElementById('run'), vbody=document.getElementById('vbody');
+let es=null, steps=0;
+
+function classify(line){
+  const s=line.trim();
+  if(s.startsWith('->')||s.startsWith('->')||/^->/.test(s)||s.includes(' -> ')) return 'tool';
+  if(/^\[step/.test(s)||/thinking:/.test(s)) return 'think';
+  if(/^={5,}/.test(s)||/^INVESTIGATION|^DONE|^model:/.test(s)) return 'dim';
+  if(/VERDICT|RISK SCORE/.test(s)) return 'head';
+  if(s.startsWith('->')) return 'tool';
+  return 'res';
+}
+function addLog(line){
+  const d=document.createElement('div');
+  d.className='l '+classify(line);
+  d.textContent=line||' ';
+  logEl.appendChild(d);
+  logEl.scrollTop=logEl.scrollHeight;
+  if(/^\[step/.test(line.trim())){steps++; liveTxt.textContent='step '+steps;}
+}
+
+// tiny markdown -> html for the verdict card body
+function md(t){
+  const lines=t.split('\n'); let html=''; let inUl=false;
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>');
+  for(let raw of lines){
+    let s=raw.trim();
+    if(!s){ if(inUl){html+='</ul>';inUl=false;} continue; }
+    if(/^#{1,6}\s/.test(s)){ if(inUl){html+='</ul>';inUl=false;} html+='<h4>'+inl(s.replace(/^#+\s/,''))+'</h4>'; continue;}
+    if(/^([-*•]|\d+\.)\s/.test(s)){ if(!inUl){html+='<ul>';inUl=true;} html+='<li>'+inl(s.replace(/^([-*•]|\d+\.)\s/,''))+'</li>'; continue;}
+    if(/^(VERDICT|RISK SCORE|KEY EVIDENCE|DETECTION RULE|CAVEATS)/i.test(s)){ if(inUl){html+='</ul>';inUl=false;} html+='<h4>'+inl(s)+'</h4>'; continue;}
+    if(inUl){html+='</ul>';inUl=false;}
+    html+='<p style="margin:6px 0">'+inl(s)+'</p>';
+  }
+  if(inUl)html+='</ul>';
+  return html;
+}
+
+function renderVerdict(ev){
+  const v=(ev.verdict||'').toUpperCase();
+  let cls='unknown', color='var(--muted)';
+  if(v.includes('RUG')){cls='rug';color='var(--red)';}
+  else if(v.includes('LEGIT')){cls='legit';color='var(--green)';}
+  else if(v.includes('SUSPICIOUS')){cls='susp';color='var(--amber)';}
+  const score=(ev.score==null?'?':ev.score);
+  const pct=(typeof ev.score==='number'?ev.score:8);
+  // strip everything before the verdict card for the body
+  let body=ev.text||''; const i=body.toUpperCase().lastIndexOf('VERDICT');
+  if(i>0) body=body.slice(i);
+  const R=52, CIRC=2*Math.PI*R, off=CIRC*(1-(typeof ev.score==='number'?ev.score:pct)/100);
+  const gauge=
+    '<svg class="gsvg" viewBox="0 0 130 130">'
+    +'<circle cx="65" cy="65" r="52" fill="none" stroke="var(--surface-2)" stroke-width="9"/>'
+    +'<circle cx="65" cy="65" r="52" fill="none" stroke="'+color+'" stroke-width="9" stroke-linecap="round" '
+    +'stroke-dasharray="'+CIRC+'" stroke-dashoffset="'+off+'" transform="rotate(-90 65 65)" '
+    +'style="filter:drop-shadow(0 0 6px '+color+'99); transition:stroke-dashoffset 1.1s cubic-bezier(.3,1,.4,1)"/>'
+    +'<text x="65" y="60" text-anchor="middle" fill="#fff" font-size="32" font-weight="600" font-family="var(--mono)">'+score+'</text>'
+    +'<text x="65" y="82" text-anchor="middle" fill="var(--muted)" font-size="10.5" letter-spacing="1.5" font-family="var(--mono)">/100 RISK</text>'
+    +'</svg>';
+  vbody.innerHTML=
+    '<div class="vtop">'
+    +'<div class="badge '+cls+'"><span class="d"></span>'+(ev.verdict||'UNKNOWN')+'</div>'
+    +'<div class="gauge">'+gauge+'</div>'
+    +'</div>'
+    +'<div class="vcard">'+md(body)+'</div>';
+}
+
+const GCOL={mint:'#ffa16c',burn:'#868f97',mixer:'#e24756',dex:'#37e0a0',
+  exchange:'#37e0a0',whale:'#e24756',wallet:'#5b5e66'};
+const GLABEL={mint:'Mint / burn',mixer:'Known mixer',dex:'DEX router',
+  exchange:'Exchange',whale:'Concentration',wallet:'Wallet'};
+
+async function loadLifecycle(tok){
+  const panel=document.getElementById('lifePanel'), el=document.getElementById('lifechart');
+  panel.style.display='';
+  el.innerHTML='<div class="gempty" style="height:200px">◍ reconstructing token lifecycle from transfers…</div>';
+  try{
+    const d=await (await fetch('/api/timeline?token='+encodeURIComponent(tok))).json();
+    renderLifecycle(d, el);
+  }catch(e){ el.innerHTML='<div class="gempty" style="height:180px">Lifecycle unavailable.</div>'; }
+}
+function renderLifecycle(d, el){
+  const B=d.buckets||[];
+  if(!B.length){ el.innerHTML='<div class="gempty" style="height:180px">No transfer activity.</div>'; return; }
+  const W=1180,H=230,padB=34,padT=28,N=B.length;
+  const maxT=Math.max(...B.map(b=>b.transfers),1);
+  const X=i=> N===1?W/2:(i/(N-1))*(W-20)+10;
+  const Y=v=> H-padB-(v/maxT)*(H-padB-padT);
+  let area=`M ${X(0).toFixed(1)} ${H-padB}`, line='';
+  B.forEach((b,i)=>{ area+=` L ${X(i).toFixed(1)} ${Y(b.transfers).toFixed(1)}`;
+    line+=(i?' L':'M')+' '+X(i).toFixed(1)+' '+Y(b.transfers).toFixed(1); });
+  area+=` L ${X(N-1).toFixed(1)} ${H-padB} Z`;
+  const MC={mint:'#ffa16c',peak:'#e24756',collapse:'#e24756'};
+  let mk='';
+  (d.markers||[]).forEach(m=>{ const x=X(m.i), c=MC[m.kind]||'#e24756';
+    mk+=`<line x1="${x.toFixed(1)}" y1="${padT-8}" x2="${x.toFixed(1)}" y2="${H-padB}" stroke="${c}" stroke-width="1" stroke-dasharray="3 3" opacity="0.75"/>`;
+    mk+=`<circle cx="${x.toFixed(1)}" cy="${(padT-8).toFixed(1)}" r="3" fill="${c}"/>`;
+    const end = m.i > N*0.6;
+    mk+=`<text x="${(x+(end?-6:6)).toFixed(1)}" y="${(padT+3).toFixed(1)}" text-anchor="${end?'end':'start'}" fill="${c}" font-size="10.5" font-family="ui-monospace,monospace">${m.label}</text>`;
+  });
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}"><defs>`
+    +`<linearGradient id="lifg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f05d68" stop-opacity=".1"/><stop offset="1" stop-color="#f05d68" stop-opacity=".1"/></linearGradient></defs>`
+    +`<path d="${area}" fill="url(#lifg)"/><path d="${line}" fill="none" stroke="#f05d68" stroke-width="1.6"/>${mk}`
+    +`<text x="10" y="${H-11}" fill="#5b5e66" font-size="10.5" font-family="ui-monospace,monospace">${B[0].t}</text>`
+    +`<text x="${W-10}" y="${H-11}" text-anchor="end" fill="#5b5e66" font-size="10.5" font-family="ui-monospace,monospace">${B[N-1].t}</text></svg>`
+    +`<div style="padding:2px 16px 13px;color:var(--muted);font-family:var(--mono);font-size:11.5px">Transfer activity spikes at deploy, then collapses to zero — the classic pump-and-abandon rug shape. Red markers flag the fraud events.</div>`;
+}
+
+async function loadSiblings(tok){
+  const panel=document.getElementById('ringPanel');
+  const body=document.getElementById('ring'), flag=document.getElementById('ringFlag');
+  panel.style.display=''; flag.innerHTML='';
+  body.innerHTML='<div class="gempty">◍ checking bytecode fingerprint for clones…</div>';
+  try{
+    const d=await (await fetch('/api/siblings?token='+encodeURIComponent(tok))).json();
+    if(!d.family_size || d.family_size<=1){
+      flag.innerHTML='<span class="flag dex"><span class="d"></span>unique bytecode</span>';
+      body.innerHTML='<div class="ringmsg ok">No identical-bytecode siblings found — this contract’s code appears unique in the sampled dataset.</div>';
+      return;
+    }
+    flag.innerHTML='<span class="flag mixer"><span class="d"></span>serial deployer</span>';
+    const rows=d.siblings.map(s=>
+      `<tr class="${s.is_target?'tgt':''}"><td>${s.short}${s.is_target?' <span class="tag">◄ this token</span>':''}</td>`
+      +`<td>${s.deployed}</td><td>${s.lifespan_days}d</td><td>${s.holders}</td><td>${s.transfers}</td></tr>`).join('');
+    body.innerHTML=
+      `<div class="ringmsg bad"><b>${d.family_size} ERC-20 tokens share this exact contract bytecode</b>`
+      +(d.same_day?` — all deployed <b>${d.deploy_days[0]}</b>, the same day`:'')
+      +`. Identical code + coordinated deployment + sub-day lifespans is the signature of a <b>scam factory</b> — one operator mass-producing rugs.</div>`
+      +`<table class="ringtbl"><thead><tr><th>token</th><th>deployed</th><th>lifespan</th><th>holders</th><th>transfers</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }catch(e){ body.innerHTML='<div class="gempty">Sibling check unavailable.</div>'; }
+}
+
+async function loadGraph(tok){
+  const g=document.getElementById('graph');
+  g.innerHTML='<div class="gempty">◍ building fund-flow map…</div>';
+  document.getElementById('flags').innerHTML='';
+  try{
+    const r=await fetch('/api/graph?token='+encodeURIComponent(tok));
+    const data=await r.json();
+    if(!data.nodes||!data.nodes.length){g.innerHTML='<div class="gempty">No transfer data for this token.</div>';return;}
+    renderGraph(data);
+  }catch(e){g.innerHTML='<div class="gempty">Graph unavailable.</div>';}
+}
+
+function renderGraph(data){
+  const W=1180,H=440;
+  const nodes=data.nodes.map((n,i)=>({...n,
+    x:W/2+Math.cos(i)*180+(i*53%140-70), y:H/2+Math.sin(i*1.7)*140+(i*31%100-50),
+    vx:0,vy:0}));
+  const byId={}; nodes.forEach(n=>byId[n.id]=n);
+  const edges=data.edges.filter(e=>byId[e.s]&&byId[e.t]);
+  const maxV=Math.max(...nodes.map(n=>n.in+n.out),1);
+  const rad=n=>7+15*(Math.log10(n.in+n.out+10)/Math.log10(maxV+10));
+  const maxE=Math.max(...edges.map(e=>e.val),1);
+  const ew=e=>0.6+3.2*(Math.log10(e.val+10)/Math.log10(maxE+10));
+  // force sim
+  for(let it=0;it<320;it++){
+    for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i],b=nodes[j]; let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01,d=Math.sqrt(d2);
+      const f=2600/d2,fx=dx/d*f,fy=dy/d*f; a.vx+=fx;a.vy+=fy;b.vx-=fx;b.vy-=fy;
+    }
+    edges.forEach(e=>{const a=byId[e.s],b=byId[e.t];let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)+.01;
+      const f=(d-120)*.02,fx=dx/d*f,fy=dy/d*f; a.vx+=fx;a.vy+=fy;b.vx-=fx;b.vy-=fy;});
+    nodes.forEach(n=>{n.vx+=(W/2-n.x)*.003;n.vy+=(H/2-n.y)*.003;
+      n.x+=n.vx*.85;n.y+=n.vy*.85;n.vx*=.8;n.vy*=.8;
+      n.x=Math.max(40,Math.min(W-40,n.x));n.y=Math.max(34,Math.min(H-30,n.y));});
+  }
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">`;
+  svg+=`<defs><marker id="ah" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">`
+    +`<path d="M0,0 L6,3 L0,6" fill="#3a3d42"/></marker></defs>`;
+  edges.forEach(e=>{const a=byId[e.s],b=byId[e.t];
+    svg+=`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" `
+      +`stroke="#2b2e34" stroke-width="${ew(e).toFixed(2)}" marker-end="url(#ah)"/>`;});
+  nodes.forEach(n=>{const c=GCOL[n.kind]||'#5b5e66',r=rad(n);
+    const glow=(n.kind==='mixer'||n.kind==='whale'||n.kind==='mint');
+    svg+=`<circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${r.toFixed(1)}" `
+      +`fill="${c}22" stroke="${c}" stroke-width="1.6"${glow?` style="filter:drop-shadow(0 0 6px ${c}88)"`:''}/>`;
+    const lbl=n.label||n.short;
+    svg+=`<text x="${n.x.toFixed(1)}" y="${(n.y+r+13).toFixed(1)}" text-anchor="middle" `
+      +`fill="${n.label?c:'#868f97'}" font-size="10.5" font-family="ui-monospace,monospace">${lbl}</text>`;});
+  svg+=`</svg>`;
+  document.getElementById('graph').innerHTML=svg;
+  // flags
+  const seen=new Set();
+  document.getElementById('flags').innerHTML=(data.flags||[]).filter(f=>{
+    if(seen.has(f.kind+f.label))return false;seen.add(f.kind+f.label);return true;})
+    .map(f=>`<span class="flag ${f.kind}"><span class="d"></span>${f.label}</span>`).join('');
+  // legend
+  const kinds=[...new Set(nodes.map(n=>n.kind))];
+  document.getElementById('legend').innerHTML=kinds.map(k=>
+    `<span><i style="background:${GCOL[k]||'#5b5e66'}"></i>${GLABEL[k]||k}</span>`).join('');
+}
+
+function run(){
+  if(es){es.close();}
+  const tok='0x'+document.getElementById('token').value.replace(/^0x/,'').trim();
+  showView('investigation');
+  logEl.innerHTML=''; steps=0;
+  loadLifecycle(tok);
+  loadSiblings(tok);
+  loadGraph(tok);
+  addLog('› target '+tok); addLog('› connecting to CRAFT…'); addLog('');
+  live.classList.add('on'); liveTxt.textContent='investigating';
+  runBtn.disabled=true; runBtn.textContent='Investigating…';
+  vbody.innerHTML='<div class="vempty"><div class="big" style="display:inline-block;animation:spin 1.4s linear infinite">◍</div>'
+    +'Agent investigating through CRAFT…<br><span style="font-size:11px;opacity:.75">multi-step reasoning · ~60–90s · watch the log stream →</span></div>';
+  es=new EventSource('/api/investigate?token='+encodeURIComponent(tok));
+  es.onmessage=e=>{
+    const ev=JSON.parse(e.data);
+    if(ev.type==='log') addLog(ev.line);
+    else if(ev.type==='verdict') renderVerdict(ev);
+    else if(ev.type==='error'){addLog('✗ '+ev.message);}
+    else if(ev.type==='done'){es.close(); live.classList.remove('on'); liveTxt.textContent='done';
+      runBtn.disabled=false; runBtn.textContent='Investigate';}
+  };
+  es.onerror=()=>{live.classList.remove('on'); liveTxt.textContent='disconnected';
+    runBtn.disabled=false; runBtn.textContent='Investigate'; if(es)es.close();};
+}
+runBtn.onclick=run;
+document.getElementById('token').addEventListener('keydown',e=>{if(e.key==='Enter')run();});
+loadOverview();
+renderActivity();
+
+/* ---- interactive WebGL shader backdrop (Palantir-grade, no libraries) ---- */
+(function(){
+  const cv=document.getElementById('fx');
+  if(!cv) return;  // shader removed for Fey/Hyperliquid flat aesthetic
+  const gl=cv.getContext('webgl')||cv.getContext('experimental-webgl');
+  if(!gl){cv.style.display='none';return;}
+  const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const FS=`precision highp float;
+    uniform vec2 u_res; uniform float u_time; uniform vec2 u_mouse;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
+    float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p*=2.02;a*=.5;}return v;}
+    void main(){
+      vec2 uv=(gl_FragCoord.xy-.5*u_res)/u_res.y;
+      vec2 m=(u_mouse-.5*u_res)/u_res.y;
+      float t=u_time*.05;
+      vec2 q=vec2(fbm(uv*1.8+t), fbm(uv*1.8-t+7.3));
+      float f=fbm(uv*2.6+q*1.7+vec2(t,-t));
+      float ribbon=smoothstep(.36,.72,f);
+      vec3 base=vec3(.015,.022,.038);
+      vec3 blue=vec3(.10,.42,.98);
+      vec3 cyan=vec3(.20,.70,1.0);
+      vec3 col=base+blue*ribbon*.14+cyan*pow(ribbon,3.)*.05;
+      float d=length(uv-m);
+      col+=cyan*exp(-d*3.2)*.16;           // cursor bloom
+      col+=blue*exp(-d*9.)*.10;
+      vec2 g=abs(fract(uv*7.)-.5);
+      col+=blue*smoothstep(.47,.5,max(g.x,g.y))*.015;   // faint grid
+      float vig=1.-.55*dot(uv*vec2(u_res.x/u_res.y,1.)*.62,uv*.62);
+      col*=clamp(vig,0.,1.);
+      gl_FragColor=vec4(col,1.);
+    }`;
+  function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;}
+  const prog=gl.createProgram();
+  gl.attachShader(prog,sh(gl.VERTEX_SHADER,VS));
+  gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(prog,'p'); gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const uRes=gl.getUniformLocation(prog,'u_res'),uTime=gl.getUniformLocation(prog,'u_time'),
+        uMouse=gl.getUniformLocation(prog,'u_mouse');
+  const DPR=Math.min(window.devicePixelRatio||1,1.5)*0.55;   // low-res for smooth perf
+  let mx=0,my=0;
+  function resize(){cv.width=Math.max(2,Math.floor(innerWidth*DPR));
+    cv.height=Math.max(2,Math.floor(innerHeight*DPR));gl.viewport(0,0,cv.width,cv.height);
+    mx=cv.width*0.5; my=cv.height*0.62;}
+  addEventListener('resize',resize); resize();
+  addEventListener('mousemove',e=>{mx=e.clientX*DPR; my=(innerHeight-e.clientY)*DPR;});
+  const t0=performance.now();
+  function frame(){const t=(performance.now()-t0)/1000;
+    gl.uniform2f(uRes,cv.width,cv.height); gl.uniform1f(uTime,t); gl.uniform2f(uMouse,mx,my);
+    gl.drawArrays(gl.TRIANGLES,0,3); requestAnimationFrame(frame);}
+  frame();
+})();
+</script>
+</body>
+</html>

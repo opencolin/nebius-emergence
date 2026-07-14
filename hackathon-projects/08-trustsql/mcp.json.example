@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "Craft": {
+      "type": "http",
+      "url": "https://nebius.emergence.ai/mcp",
+      "headers": {
+        "X-Project-ID": "your-project-id-here"
+      },
+      "auth": {
+        "CLIENT_ID": "em-runtime-mcp",
+        "scopes": ["openid", "profile", "email", "organization"]
+      }
+    }
+  }
+}

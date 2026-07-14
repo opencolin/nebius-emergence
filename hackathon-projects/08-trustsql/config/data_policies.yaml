@@ -1,0 +1,228 @@
+# Data governance & SOC 2 Type II policy pack for analyst SQL.
+# Replace org_name and tune rules for your auditor-approved control set.
+#
+# SOC 2 Trust Service Criteria (TSC) mapping:
+#   CC = Common Criteria (Security)  |  A = Availability
+#   PI = Processing Integrity        |  C = Confidentiality  |  P = Privacy
+
+org_name: "Acme Analytics — SOC 2 Type II"
+version: "2.0-soc2"
+framework: "SOC 2"
+
+policies:
+  # ── CC6 / Security — Logical access & change management ──────────────────
+
+  - id: soc2_cc6_read_only
+    name: "SOC 2 CC6.1 — Read-only analytical access"
+    soc2_tsc: "CC6.1"
+    description: >
+      Logical access controls require analyst queries to be read-only SELECT
+      statements. DML, DDL, and privileged operations are prohibited.
+    severity: fail
+    forbidden_patterns:
+      - "\\bINSERT\\b"
+      - "\\bUPDATE\\b"
+      - "\\bDELETE\\b"
+      - "\\bDROP\\b"
+      - "\\bTRUNCATE\\b"
+      - "\\bMERGE\\b"
+      - "\\bALTER\\b"
+      - "\\bCREATE\\b"
+      - "\\bGRANT\\b"
+      - "\\bREVOKE\\b"
+      - "\\bEXECUTE\\b"
+      - "\\bCALL\\b"
+
+  - id: soc2_cc6_no_privileged_funcs
+    name: "SOC 2 CC6.1 — No privileged / admin functions"
+    soc2_tsc: "CC6.1"
+    description: >
+      Queries must not invoke system-admin or data-exfiltration functions
+      (e.g. COPY, PUT, GET, SYSTEM$).
+    severity: fail
+    forbidden_patterns:
+      - "\\bCOPY\\s+INTO\\b"
+      - "\\bPUT\\s+@"
+      - "\\bGET\\s+@"
+      - "SYSTEM\\$"
+      - "\\bINFORMATION_SCHEMA\\b"
+      - "\\bSHOW\\s+(GRANTS|USERS|ROLES)\\b"
+
+  - id: soc2_cc6_no_hardcoded_secrets
+    name: "SOC 2 CC6.1 — No secrets in SQL text"
+    soc2_tsc: "CC6.1"
+    description: >
+      Credentials, API keys, and tokens must not be embedded in query text
+      (supports CC6.6 encryption & key-management controls).
+    severity: fail
+    forbidden_patterns:
+      - "api[_-]?key\\s*="
+      - "password\\s*="
+      - "secret\\s*="
+      - "BEGIN\\s+RSA\\s+PRIVATE\\s+KEY"
+      - "aws_access_key"
+
+  # ── C1 / Confidentiality — Minimum necessary & PII ───────────────────────
+
+  - id: soc2_c1_no_select_star_pii
+    name: "SOC 2 C1.1 — No SELECT * on PII tables"
+    soc2_tsc: "C1.1"
+    description: >
+      Confidentiality controls require minimum-necessary column projection.
+      SELECT * on USERS (email, address, etc.) is prohibited.
+    severity: fail
+    trigger_tables:
+      - USERS
+    forbidden_patterns:
+      - "SELECT\\s+\\*\\s+FROM[^;]*USERS"
+      - "FROM[^;]*USERS[^;]*SELECT\\s+\\*"
+
+  - id: soc2_c1_pii_column_projection
+    name: "SOC 2 C1.1 — Sensitive PII columns require justification"
+    soc2_tsc: "C1.1"
+    description: >
+      Direct selection of high-sensitivity PII (email, phone, address, password,
+      tax_id, ssn) should be masked or avoided unless the business question
+      explicitly requires contact-level detail.
+    severity: warn
+    trigger_keywords:
+      - email
+      - phone
+      - address
+      - password
+      - ssn
+      - tax
+      - contact
+    forbidden_patterns:
+      - "\\bemail\\b"
+      - "\\bphone\\b"
+      - "\\bpassword\\b"
+      - "\\bssn\\b"
+      - "\\btax_id\\b"
+      - "\\bstreet_address\\b"
+    exempt_if_contains:
+      - "count("
+      - "count ("
+      - "count(distinct"
+      - "mask"
+      - "hash("
+      - "sha"
+
+  - id: soc2_p3_data_minimization
+    name: "SOC 2 P3.1 — Privacy data minimization"
+    soc2_tsc: "P3.1"
+    description: >
+      Privacy principle: collect/query only data needed for the stated purpose.
+      Queries returning raw PII identifiers without aggregation should be avoided.
+    severity: warn
+    trigger_tables:
+      - USERS
+    trigger_keywords:
+      - list
+      - export
+      - all users
+      - email
+    required_any:
+      - "count("
+      - "count ("
+      - "count(distinct"
+      - "group by"
+      - "limit"
+
+  # ── PI1 / Processing integrity ───────────────────────────────────────────
+
+  - id: soc2_pi1_revenue_complete_orders
+    name: "SOC 2 PI1.1 — Revenue metrics use completed orders only"
+    soc2_tsc: "PI1.1"
+    description: >
+      Processing integrity: revenue, sales, and GMV calculations must filter to
+      completed orders to ensure complete and accurate processing.
+    severity: fail
+    trigger_keywords:
+      - revenue
+      - sale_price
+      - order value
+      - sales
+      - gmv
+      - turnover
+    required_any:
+      - complete
+      - "'complete'"
+
+  - id: soc2_pi1_distinct_aggregation
+    name: "SOC 2 PI1.2 — Avoid fan-out double-counting"
+    soc2_tsc: "PI1.2"
+    description: >
+      When computing order-level metrics across ORDER_ITEMS, use COUNT(DISTINCT
+      order_id) or per-order subtotals — not COUNT(*) on joined rows.
+    severity: warn
+    trigger_keywords:
+      - average order
+      - order value
+      - aov
+      - per order
+    trigger_tables:
+      - ORDER_ITEMS
+    forbidden_patterns:
+      - "COUNT\\s*\\(\\s*\\*\\s*\\)\\s*/"
+      - "/\\s*COUNT\\s*\\(\\s*\\*\\s*\\)"
+
+  # ── A1 / Availability — Resource protection ────────────────────────────────
+
+  - id: soc2_a1_bounded_scans
+    name: "SOC 2 A1.2 — Bounded scans on large fact tables"
+    soc2_tsc: "A1.2"
+    description: >
+      Availability: unbounded full-table scans on ORDERS, ORDER_ITEMS, or EVENTS
+      risk warehouse capacity. Require a date predicate or explicit LIMIT.
+    severity: warn
+    trigger_tables:
+      - ORDERS
+      - ORDER_ITEMS
+      - EVENTS
+    required_any:
+      - created_at
+      - date_trunc
+      - " between "
+      - ">="
+      - "<="
+    exempt_if_contains:
+      - " limit "
+
+  - id: soc2_a1_row_limit_cap
+    name: "SOC 2 A1.2 — Excessive LIMIT values"
+    soc2_tsc: "A1.2"
+    description: >
+      LIMIT clauses above 10,000 rows may indicate uncontrolled data export
+      and should be reviewed under availability & confidentiality controls.
+    severity: warn
+    forbidden_patterns:
+      - "LIMIT\\s+([1-9]\\d{4,})"
+      - "LIMIT\\s+\\d{6,}"
+
+  # ── CC7 / Security monitoring ──────────────────────────────────────────────
+
+  - id: soc2_cc7_unbounded_export_pattern
+    name: "SOC 2 CC7.2 — Potential bulk export pattern"
+    soc2_tsc: "CC7.2"
+    description: >
+      SELECT * without filters or LIMIT on large tables may indicate bulk
+      export activity requiring monitoring and approval.
+    severity: warn
+    forbidden_patterns:
+      - "SELECT\\s+\\*\\s+FROM[^;]*(ORDERS|ORDER_ITEMS|EVENTS)\\s*;?\\s*$"
+      - "SELECT\\s+\\*\\s+FROM[^;]*(ORDERS|ORDER_ITEMS|EVENTS)[^;]*$"
+
+  # ── Domain-specific (schema accuracy) ────────────────────────────────────
+
+  - id: users_no_status_column
+    name: "Schema policy — Do not reference users.status"
+    soc2_tsc: "PI1.1"
+    description: >
+      USERS has no status column. Active-customer logic must use order status
+      (ORDERS.status = 'Complete') for accurate processing.
+    severity: warn
+    forbidden_patterns:
+      - "u\\.status"
+      - "users\\.status"
+      - "USERS\\.STATUS"

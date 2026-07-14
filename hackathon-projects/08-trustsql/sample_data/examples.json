@@ -1,0 +1,29 @@
+[
+  {
+    "id": "monthly_revenue_2025",
+    "title": "Monthly Revenue 2025 (Join + Column Errors)",
+    "business_question": "What was the average monthly revenue from active customers during 2025?",
+    "sql": "SELECT DATE_TRUNC('month', o.created_at) AS month, AVG(oi.sale_price) AS avg_revenue\nFROM THELOOK_ECOMMERCE.THELOOK_ECOMMERCE.ORDERS o\nJOIN THELOOK_ECOMMERCE.THELOOK_ECOMMERCE.ORDER_ITEMS oi ON o.id = oi.order_id\nJOIN THELOOK_ECOMMERCE.THELOOK_ECOMMERCE.USERS u ON o.user_id = u.id\nGROUP BY 1",
+    "craft_connection": "thelook-ecommerce-YOUR_PROJECT_SUFFIX",
+    "schema_fqn": "THELOOK_ECOMMERCE.THELOOK_ECOMMERCE",
+    "expected_failures": ["Join Validation", "Aggregation", "Missing Filters"]
+  },
+  {
+    "id": "active_customers_2025",
+    "title": "Active Customers 2025 (Missing Order Status Filter)",
+    "business_question": "How many active customers placed orders in 2025?",
+    "sql": "SELECT COUNT(DISTINCT u.id) AS active_customers\nFROM THELOOK_ECOMMERCE.THELOOK_ECOMMERCE.USERS u\nJOIN THELOOK_ECOMMERCE.THELOOK_ECOMMERCE.ORDERS o ON u.id = o.user_id\nWHERE EXTRACT(YEAR FROM o.created_at) = 2025",
+    "craft_connection": "thelook-ecommerce-YOUR_PROJECT_SUFFIX",
+    "schema_fqn": "THELOOK_ECOMMERCE.THELOOK_ECOMMERCE",
+    "expected_failures": ["Business Rules", "Missing Filters"]
+  },
+  {
+    "id": "avg_order_value",
+    "title": "Average Order Value (Wrong COUNT)",
+    "business_question": "What is the average order value for completed orders in Q1 2025?",
+    "sql": "SELECT SUM(oi.sale_price) / COUNT(*) AS avg_order_value\nFROM THELOOK_ECOMMERCE.THELOOK_ECOMMERCE.ORDERS o\nJOIN THELOOK_ECOMMERCE.THELOOK_ECOMMERCE.ORDER_ITEMS oi ON o.order_id = oi.order_id\nWHERE o.status = 'Complete'\n  AND o.created_at >= '2025-01-01' AND o.created_at < '2025-04-01'",
+    "craft_connection": "thelook-ecommerce-YOUR_PROJECT_SUFFIX",
+    "schema_fqn": "THELOOK_ECOMMERCE.THELOOK_ECOMMERCE",
+    "expected_failures": ["Aggregation"]
+  }
+]

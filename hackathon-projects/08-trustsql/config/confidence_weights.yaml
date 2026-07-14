@@ -1,0 +1,26 @@
+dimensions:
+  business_intent:
+    weight: 0.22
+    label: Business Intent Alignment
+  join_correctness:
+    weight: 0.18
+    label: Join Validation
+  aggregation:
+    weight: 0.18
+    label: Aggregation
+  business_rules:
+    weight: 0.12
+    label: Business Rules
+  policy_compliance:
+    weight: 0.10
+    label: Policy Verification
+  data_quality:
+    weight: 0.10
+    label: Data Quality
+  performance:
+    weight: 0.10
+    label: Performance
+
+thresholds:
+  green: 80
+  yellow: 50

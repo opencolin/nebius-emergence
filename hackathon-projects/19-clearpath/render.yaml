@@ -1,0 +1,30 @@
+# Render Blueprint — the ClearPath FastAPI backend.
+#
+# Deploy: Render Dashboard → New → Blueprint → pick the affan880/trade-compliance
+# repo. Render reads this file and provisions the service; it prompts you for the
+# `sync: false` secrets at deploy time, so no keys are ever stored in the repo.
+#
+# The backend streams Server-Sent Events (the live audit feed), so it runs as a
+# persistent web service — never a serverless function.
+services:
+  - type: web
+    name: clearpath-backend
+    runtime: python
+    # Free spins down after ~15 min idle (a cold start stalls the first SSE run).
+    # Bump to `starter` for an always-warm demo.
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7" # psycopg2-binary / pyjwt wheels are all published for 3.12
+      - key: NEBIUS_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false # Neon pooler DSN
+      - key: TRADE_GOV_API_KEY
+        sync: false
+      - key: CLERK_JWT_ISSUER
+        sync: false # e.g. https://<slug>.clerk.accounts.dev

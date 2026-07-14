@@ -1,0 +1,56 @@
+{
+  "meta": {
+    "source": "Data queried live from Craft MCP (Nebius Emergence AI) across two Snowflake data connections: IDC (Imaging Data Commons) and PanCancer Atlas (TCGA). Survival curves are Kaplan-Meier estimates computed server-side in Snowflake.",
+    "months": [6, 12, 24, 36, 48, 60],
+    "generatedNote": "Historical TCGA research data. For research/education only — not a clinical device."
+  },
+  "provenance": {
+    "databases": [
+      { "name": "IDC — Imaging Data Commons", "connection": "idc", "table": "IDC.IDC_V17.DICOM_ALL", "gives": "Which patients have scans + download links", "keyColumn": "PatientID" },
+      { "name": "PanCancer Atlas — TCGA", "connection": "pancancer-atlas-1", "table": "MC3_MAF_V5_ONE_PER_TUMOR_SAMPLE", "gives": "Which gene is mutated per patient", "keyColumn": "ParticipantBarcode" },
+      { "name": "PanCancer Atlas — TCGA", "connection": "pancancer-atlas-1", "table": "CLINICAL_PANCAN_PATIENT_WITH_FOLLOWUP_FILTERED", "gives": "Survival outcome per patient", "keyColumn": "bcr_patient_barcode" }
+    ],
+    "joinKey": "TCGA patient barcode (e.g. TCGA-DU-6394) — identical across all three tables in both databases"
+  },
+  "cancers": {
+    "glioma": {
+      "label": "Glioma (brain) — LGG + GBM",
+      "shortLabel": "Glioma",
+      "imaging": [{ "modality": "Pathology whole-slide (SM)", "patients": 459 }],
+      "imagingTotal": 459,
+      "matchedPatients": [
+        { "barcode": "TCGA-CS-4938", "gene": "IDH1", "group": "Mutant", "survivalMo": 117.4, "status": "Alive", "modality": "Pathology WSI", "imaging": { "study": "2.25.136891831973373540144371525858849981091", "series": "1.3.6.1.4.1.5962.99.1.1443659770.225450282.1637826232314.2.0", "instance": "1.3.6.1.4.1.5962.99.1.1443659770.225450282.1637826232314.15.0" } },
+        { "barcode": "TCGA-DB-5280", "gene": "IDH1", "group": "Mutant", "survivalMo": 36.5, "status": "Alive", "modality": "Pathology WSI", "imaging": { "study": "2.25.299140434254882360640835114027445250237", "series": "1.3.6.1.4.1.5962.99.1.1494184201.1907507045.1637876756745.2.0", "instance": "1.3.6.1.4.1.5962.99.1.1494184201.1907507045.1637876756745.15.0" } },
+        { "barcode": "TCGA-DU-6395", "gene": "IDH1", "group": "Mutant", "survivalMo": 49.0, "status": "Deceased", "modality": "Pathology WSI", "imaging": { "study": "2.25.80620659137519577510317691530911098680", "series": "1.3.6.1.4.1.5962.99.1.1504644901.653526025.1637887217445.2.0", "instance": "1.3.6.1.4.1.5962.99.1.1504644901.653526025.1637887217445.15.0" } },
+        { "barcode": "TCGA-CS-6188", "gene": "IDH1", "group": "Wildtype", "survivalMo": 26.7, "status": "Deceased", "modality": "Pathology WSI", "imaging": { "study": "2.25.166255871204399280710140040649160558740", "series": "1.3.6.1.4.1.5962.99.1.1405951854.257099628.1637788524398.2.0", "instance": "1.3.6.1.4.1.5962.99.1.1405951854.257099628.1637788524398.15.0" } },
+        { "barcode": "TCGA-DH-5140", "gene": "IDH1", "group": "Wildtype", "survivalMo": 19.9, "status": "Deceased", "modality": "Pathology WSI", "imaging": { "study": "2.25.204660165678656601999190816759579659845", "series": "1.3.6.1.4.1.5962.99.1.1497069868.793798269.1637879642412.2.0", "instance": "1.3.6.1.4.1.5962.99.1.1497069868.793798269.1637879642412.15.0" } }
+      ],
+      "genes": {
+        "IDH1": { "mut": { "n": 415, "events": 83, "medianMo": 94.4, "curve": [0.985, 0.979, 0.921, 0.854, 0.746, 0.684] }, "wt": { "n": 474, "events": 336, "medianMo": 15.1, "curve": [0.778, 0.626, 0.28, 0.162, 0.101, 0.076] } },
+        "TP53": { "mut": { "n": 368, "events": 143, "medianMo": 49.0, "curve": [0.922, 0.874, 0.731, 0.638, 0.527, 0.456] }, "wt": { "n": 521, "events": 276, "medianMo": 21.3, "curve": [0.84, 0.73, 0.456, 0.351, 0.283, 0.258] } },
+        "ATRX": { "mut": { "n": 229, "events": 67, "medianMo": 73.4, "curve": [0.963, 0.932, 0.859, 0.787, 0.663, 0.599] }, "wt": { "n": 660, "events": 352, "medianMo": 22.4, "curve": [0.843, 0.741, 0.473, 0.364, 0.29, 0.252] } },
+        "EGFR": { "mut": { "n": 127, "events": 97, "medianMo": 15.4, "curve": [0.781, 0.634, 0.255, 0.138, 0.118, 0.079] }, "wt": { "n": 762, "events": 322, "medianMo": 40.4, "curve": [0.89, 0.818, 0.633, 0.538, 0.438, 0.395] } },
+        "PTEN": { "mut": { "n": 151, "events": 112, "medianMo": 16.6, "curve": [0.757, 0.628, 0.271, 0.158, 0.081, 0.061] }, "wt": { "n": 738, "events": 307, "medianMo": 41.5, "curve": [0.898, 0.824, 0.641, 0.546, 0.458, 0.409] } }
+      }
+    },
+    "luad": {
+      "label": "Lung Adenocarcinoma — LUAD",
+      "shortLabel": "Lung (LUAD)",
+      "imaging": [
+        { "modality": "Pathology whole-slide (SM)", "patients": 203 },
+        { "modality": "CT (radiology)", "patients": 66 },
+        { "modality": "PET (radiology)", "patients": 23 }
+      ],
+      "imagingTotal": 254,
+      "matchedPatients": [
+        { "barcode": "TCGA-17-Z011", "gene": "—", "group": "Imaging available", "survivalMo": null, "status": "—", "modality": "CT (radiology)", "imaging": { "study": "1.3.6.1.4.1.14519.5.2.1.7777.9002.123752081377712131671113021430", "series": "1.3.6.1.4.1.14519.5.2.1.7777.9002.280582748849790970460082095202", "instance": "1.3.6.1.4.1.14519.5.2.1.7777.9002.120741598306920479409356016988" } }
+      ],
+      "genes": {
+        "EGFR": { "mut": { "n": 62, "events": 27, "medianMo": 42.5, "curve": [0.915, 0.862, 0.715, 0.675, 0.387, 0.155] }, "wt": { "n": 423, "events": 149, "medianMo": 50.3, "curve": [0.951, 0.881, 0.747, 0.622, 0.531, 0.446] } },
+        "KRAS": { "mut": { "n": 150, "events": 54, "medianMo": 54.3, "curve": [0.917, 0.829, 0.678, 0.589, 0.542, 0.453] }, "wt": { "n": 335, "events": 122, "medianMo": 49.0, "curve": [0.96, 0.901, 0.772, 0.645, 0.503, 0.389] } },
+        "STK11": { "mut": { "n": 72, "events": 31, "medianMo": 31.2, "curve": [0.956, 0.834, 0.607, 0.42, 0.336, 0.294] }, "wt": { "n": 413, "events": 145, "medianMo": 49.8, "curve": [0.945, 0.887, 0.766, 0.661, 0.536, 0.418] } },
+        "TP53": { "mut": { "n": 245, "events": 92, "medianMo": 42.5, "curve": [0.937, 0.864, 0.721, 0.583, 0.458, 0.378] }, "wt": { "n": 240, "events": 84, "medianMo": 52.6, "curve": [0.957, 0.894, 0.766, 0.668, 0.554, 0.424] } }
+      }
+    }
+  }
+}

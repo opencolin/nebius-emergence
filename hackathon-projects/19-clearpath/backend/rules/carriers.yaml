@@ -1,0 +1,72 @@
+# ============================================================================
+# ClearPath demo data — REPRESENTATIVE, PLAUSIBLE lithium-battery carrier
+# acceptance policies INVENTED for this demo. These are NOT scraped from real
+# carrier dangerous-goods guides and must not be used for real shipping
+# decisions. Values are internally consistent illustrative placeholders only.
+# ============================================================================
+#
+# Each carrier defines acceptance rules for two DG profiles:
+#   UN3481 = lithium ion batteries INSTALLED IN equipment (PI967)
+#   UN3480 = STANDALONE lithium ion cells/batteries (PI965)
+# Each rule resolves to one of:
+#   SHIP        accepted as-is
+#   CONDITIONAL accepted with a list of unlock `conditions`
+#   CLOSED      not accepted, with a `reason`
+# `cost_index` is a relative price rank (lower = cheaper) used for cheapest_open.
+
+fedex:
+  label: "FedEx"
+  cost_index: 3
+  UN3481:
+    status: SHIP
+    service: "FedEx International Priority"
+  UN3480:
+    status: CONDITIONAL
+    service: "FedEx International Priority (Section IB)"
+    conditions:
+      - "DG-approved account"
+      - "SOC ≤ 30%"
+      - "Section IB only"
+      - "lithium battery mark required"
+
+ups:
+  label: "UPS"
+  cost_index: 2
+  UN3481:
+    status: CONDITIONAL
+    service: "UPS Worldwide Expedited"
+    conditions:
+      - "lithium battery mark required"
+      - "max 2 packages"
+  UN3480:
+    status: CONDITIONAL
+    service: "UPS Worldwide Expedited (DG contract)"
+    conditions:
+      - "DG-approved account"
+      - "SOC ≤ 30%"
+      - "Section IB only"
+      - "max 2 packages"
+
+dhl_express:
+  label: "DHL Express"
+  cost_index: 4
+  UN3481:
+    status: SHIP
+    service: "DHL Express Worldwide"
+  UN3480:
+    status: CLOSED
+    reason: "Standalone lithium cells (UN3480) are not accepted on the DHL Express network"
+
+postal:
+  label: "Postal"
+  cost_index: 1
+  UN3481:
+    status: CONDITIONAL
+    service: "Postal Air Parcel"
+    conditions:
+      - "Section II only"
+      - "max 2 cells / 4 batteries per package"
+      - "lithium battery mark required"
+  UN3480:
+    status: CLOSED
+    reason: "Standalone lithium cells (UN3480) are prohibited in the postal network"

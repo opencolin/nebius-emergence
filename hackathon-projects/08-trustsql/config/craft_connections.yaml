@@ -1,0 +1,66 @@
+default_connection: thelook-ecommerce-${CRAFT_PROJECT_SUFFIX}
+
+connections:
+  thelook-ecommerce-${CRAFT_PROJECT_SUFFIX}:
+    display_name: TheLook E-Commerce
+    database_fqn: THELOOK_ECOMMERCE
+    schema_fqn: THELOOK_ECOMMERCE.THELOOK_ECOMMERCE
+    type: snowflake
+    keywords: [ecommerce, order, customer, revenue, product, retail, thelook]
+    key_tables: [ORDERS, ORDER_ITEMS, USERS, PRODUCTS, EVENTS]
+
+  brazilian-e-commerce-${CRAFT_PROJECT_SUFFIX}:
+    display_name: Brazilian E-Commerce
+    database_fqn: BRAZILIAN_E_COMMERCE
+    schema_fqn: BRAZILIAN_E_COMMERCE.BRAZILIAN_E_COMMERCE
+    type: snowflake
+    keywords: [brazil, brazilian, ecommerce, retail, latin america]
+
+  crypto-${CRAFT_PROJECT_SUFFIX}:
+    display_name: Crypto
+    database_fqn: CRYPTO
+    schema_fqn: CRYPTO.CRYPTO
+    type: snowflake
+    keywords: [crypto, bitcoin, blockchain, token, ethereum, defi, trading]
+
+  ga4-${CRAFT_PROJECT_SUFFIX}:
+    display_name: Google Analytics 4
+    database_fqn: GA4
+    schema_fqn: GA4.GA4
+    type: snowflake
+    keywords: [google analytics, ga4, web traffic, session, pageview, marketing]
+
+  github-repos-${CRAFT_PROJECT_SUFFIX}:
+    display_name: GitHub Repositories
+    database_fqn: GITHUB_REPOS
+    schema_fqn: GITHUB_REPOS.GITHUB_REPOS
+    type: snowflake
+    keywords: [github, repository, commit, pull request, open source]
+
+  firebase-${CRAFT_PROJECT_SUFFIX}:
+    display_name: Firebase
+    database_fqn: FIREBASE
+    schema_fqn: FIREBASE.FIREBASE
+    type: snowflake
+    keywords: [firebase, mobile app, app analytics]
+
+  pancancer-atlas-1-${CRAFT_PROJECT_SUFFIX}:
+    display_name: PanCancer Atlas
+    database_fqn: PANCANCER_ATLAS_1
+    schema_fqn: PANCANCER_ATLAS_1.PANCANCER_ATLAS_1
+    type: snowflake
+    keywords: [cancer, genomics, oncology, patient, tumor, clinical]
+
+  idc-${CRAFT_PROJECT_SUFFIX}:
+    display_name: IDC Market Data
+    database_fqn: IDC
+    schema_fqn: IDC.IDC
+    type: snowflake
+    keywords: [idc, market research, industry, forecast]
+
+  deps-dev-v1-${CRAFT_PROJECT_SUFFIX}:
+    display_name: Open Source Dependencies
+    database_fqn: DEPS_DEV_V1
+    schema_fqn: DEPS_DEV_V1.DEPS_DEV_V1
+    type: snowflake
+    keywords: [dependency, package, npm, pypi, library, version]

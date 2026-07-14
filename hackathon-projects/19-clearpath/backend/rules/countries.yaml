@@ -1,0 +1,45 @@
+# ============================================================================
+# ClearPath demo data — REPRESENTATIVE, PLAUSIBLE destination lithium-battery
+# postal policies INVENTED for this demo. NOT scraped from real postal / customs
+# guides; internally consistent illustrative placeholders only. Do not use for
+# real shipping decisions.
+# ============================================================================
+#
+# postal_lithium_ban: when true, the `postal` carrier is forced CLOSED for this
+# destination regardless of UN profile (models a national postal lithium ban).
+
+DE:
+  label: "Germany"
+  flag: "🇩🇪"
+  postal_lithium_ban: false
+  notes: "EU; installed lithium batteries (UN3481) widely accepted by all carriers."
+
+FR:
+  label: "France"
+  flag: "🇫🇷"
+  postal_lithium_ban: false
+  notes: "EU; standalone cells accepted only via DG-approved express contracts."
+
+GB:
+  label: "United Kingdom"
+  flag: "🇬🇧"
+  postal_lithium_ban: true
+  notes: "Royal Mail prohibits lithium cells/batteries sent on their own."
+
+US:
+  label: "United States"
+  flag: "🇺🇸"
+  postal_lithium_ban: true
+  notes: "USPS forbids international mailing of standalone lithium batteries."
+
+JP:
+  label: "Japan"
+  flag: "🇯🇵"
+  postal_lithium_ban: false
+  notes: "Accepts installed batteries; strict lithium-battery marking enforced."
+
+AE:
+  label: "United Arab Emirates"
+  flag: "🇦🇪"
+  postal_lithium_ban: true
+  notes: "Postal lithium restricted; route via DG-approved express only."
